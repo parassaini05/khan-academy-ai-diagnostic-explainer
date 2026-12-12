@@ -1,3 +1,4 @@
+import { getAllowedSvgIdsForQuestion } from "@/lib/diagnostic/guardrails";
 import type { DiagnosticProvider } from "@/lib/diagnostic/providers/interface";
 import type {
   DiagnosticRequest,
@@ -9,59 +10,29 @@ import type {
 } from "@/lib/diagnostic/types";
 import { normalizeAnswer } from "@/lib/evaluation/evaluateAnswer";
 
-const DEFAULT_FOLLOW_UPS: FollowUpPrompt[] = [
-  {
-    id: "fu-rule",
-    label: "Why doesn't this rule apply here?",
-    intent: "rule_clarification",
-  },
-  {
-    id: "fu-visual",
-    label: "Can you show me a visual explanation?",
-    intent: "visual_explanation",
-  },
-  {
-    id: "fu-step",
-    label: "Can you help me check my previous step?",
-    intent: "step_check",
-  },
-];
-
-const HEXAGON_FOLLOW_UPS: FollowUpPrompt[] = [
-  {
-    id: "fu-step",
-    label: "Can you help me check my division?",
-    intent: "step_check",
-  },
-  {
-    id: "fu-rule",
-    label: "Why does a hexagon give six angles?",
-    intent: "rule_clarification",
-  },
-  {
-    id: "fu-visual",
-    label: "Can you show a picture of the radii?",
-    intent: "visual_explanation",
-  },
-];
-
-const CHORD_ANGLE_FOLLOW_UPS: FollowUpPrompt[] = [
-  {
-    id: "fu-rule",
-    label: "Why does a bigger angle give a longer chord?",
-    intent: "rule_clarification",
-  },
-  {
-    id: "fu-visual",
-    label: "Can you show both chords side by side?",
-    intent: "visual_explanation",
-  },
-  {
-    id: "fu-step",
-    label: "How did I flip the comparison?",
-    intent: "step_check",
-  },
-];
+function buildFollowUpPrompts(question: Question): FollowUpPrompt[] {
+  const hasDiagram = getAllowedSvgIdsForQuestion(question).size > 0;
+  const prompts: FollowUpPrompt[] = [
+    {
+      id: "fu-diff",
+      label: "Explain the concept differently",
+      intent: "rule_clarification",
+    },
+    {
+      id: "fu-example",
+      label: "Give me a simpler example",
+      intent: "step_check",
+    },
+  ];
+  if (hasDiagram) {
+    prompts.push({
+      id: "fu-diagram",
+      label: "Show me a relevant diagram",
+      intent: "visual_explanation",
+    });
+  }
+  return prompts;
+}
 
 function isHexagonCentralAngleQuestion(question: Question): boolean {
   const text = `${question.id} ${question.prompt}`.toLowerCase();
@@ -92,67 +63,79 @@ function buildOpenEndedDiagnosis(
   const normalized = normalizeAnswer(submittedAnswer);
   const numericVal = Number(normalized);
   const isNumeric = normalized !== "" && Number.isFinite(numericVal);
+  const followUpPrompts = buildFollowUpPrompts(question);
 
-  // Dynamic divisor heuristic for circle / regular-polygon central-angle problems.
   if (isHexagonCentralAngleQuestion(question) && isNumeric) {
     if (numericVal === 90) {
       return {
         errorCategory: "calculation_error",
         misconceptionTitle: "Incorrect division of 360°",
+        errorIdentification:
+          "You answered 90°. That may come from dividing 360° by 4 instead of matching the sides of the hexagon.",
+        conceptExplanation:
+          "A regular hexagon has 6 equal sides, so lines from the centre form 6 equal angles sharing 360°.",
         explanation:
-          "Your answer of 90° suggests you may have divided the full circle (360°) by 4 instead of counting all equal sides of the regular hexagon.",
+          "You answered 90°, which may come from dividing 360° by 4 instead of 6 equal central angles.",
         correctiveNudge:
-          "Count how many equal sides — and therefore equal central angles — a regular hexagon forms around the centre. Try dividing 360° by that number.",
+          "Check what 6 equal angles of 90° would add up to, then adjust the divisor.",
         revealsAnswer: false,
-        followUpPrompts: HEXAGON_FOLLOW_UPS,
+        followUpPrompts,
       };
     }
 
     if (numericVal > 0 && numericVal < 360) {
-      const impliedParts = Math.round((360 / numericVal) * 10) / 10;
-      const isWholeDivisor = Number.isInteger(impliedParts) && impliedParts >= 2;
       return {
         errorCategory: "calculation_error",
-        misconceptionTitle: "Check the number of equal central angles",
-        explanation: isWholeDivisor
-          ? `With ${numericVal}°, a full turn of 360° would be split into ${impliedParts} equal angles. A regular hexagon has 6 equal sides, so it splits the centre into 6 equal parts.`
-          : `Your response (${submittedAnswer.trim()}) does not divide the full 360° turn at the centre into 6 equal angles matching the hexagon's sides.`,
+        misconceptionTitle: "Central angle divisor mismatch",
+        errorIdentification: `You answered ${submittedAnswer.trim()}, which does not split 360° into 6 equal parts.`,
+        conceptExplanation:
+          "Each of the 6 equal sides of a regular hexagon forms an equal central angle adding up to 360°.",
+        explanation: `Your answer (${submittedAnswer.trim()}) does not divide 360° equally across the 6 sides.`,
         correctiveNudge:
-          "Start from 360° around the centre and think about how many equal central angles are formed by a 6-sided regular polygon.",
+          "Multiply your angle by 6 to see if it equals 360°, and rethink your division.",
         revealsAnswer: false,
-        followUpPrompts: HEXAGON_FOLLOW_UPS,
+        followUpPrompts,
       };
     }
 
     return {
-      misconceptionTitle: "Check the angle scale around a centre",
-      explanation: `An angle of ${submittedAnswer.trim()} falls outside the range of a single central angle inside a polygon inscribed in a circle.`,
+      errorCategory: "calculation_error",
+      misconceptionTitle: "Check the central angle size",
+      errorIdentification: `An angle of ${submittedAnswer.trim()} cannot be one of 6 equal parts around a point.`,
+      conceptExplanation:
+        "All central angles around the centre add up to 360° and are shared equally by the 6 sides.",
+      explanation: `${submittedAnswer.trim()} falls outside the valid angle range around a centre.`,
       correctiveNudge:
-        "Remember that all central angles around a point add up to 360°, and each side of the hexagon takes an equal share of that total.",
+        "Start from 360° around the centre and share it equally across all 6 sides.",
       revealsAnswer: false,
-      followUpPrompts: HEXAGON_FOLLOW_UPS,
+      followUpPrompts,
     };
   }
 
-  // Generic open-ended diagnosis for any subject/grade.
   if (!isNumeric && /[^0-9.\s-]/.test(normalized)) {
     return {
-      misconceptionTitle: "Check your final response format",
-      explanation: `You entered "${submittedAnswer.trim()}". It looks like an expression or text rather than the final numeric value the question is asking for.`,
+      errorCategory: "calculation_error",
+      misconceptionTitle: "Check your answer format",
+      errorIdentification: `You entered "${submittedAnswer.trim()}", which looks like text or an expression rather than a single value.`,
+      conceptExplanation: question.conceptSummary,
+      explanation: `You entered "${submittedAnswer.trim()}", which isn't a completed numerical value.`,
       correctiveNudge:
-        "Complete the calculation step by step and enter only your final result.",
+        "Finish the final step and enter only your resulting number.",
       revealsAnswer: false,
-      followUpPrompts: DEFAULT_FOLLOW_UPS,
+      followUpPrompts,
     };
   }
 
   return {
-    misconceptionTitle: "Re-check the relationship in the problem",
-    explanation: `You answered "${submittedAnswer.trim()}", which does not match the value required by the rule here. ${question.conceptSummary}`,
+    errorCategory: "conceptual_misunderstanding",
+    misconceptionTitle: "Re-check the relationship",
+    errorIdentification: `Your answer "${submittedAnswer.trim()}" does not fit the condition in this question.`,
+    conceptExplanation: question.conceptSummary,
+    explanation: `You answered "${submittedAnswer.trim()}", which doesn't match the problem's condition.`,
     correctiveNudge:
-      "Review each step you used to reach your answer and verify whether you applied the right operation or number of parts.",
+      "Test your answer back against the problem's given numbers — should it be larger or smaller?",
     revealsAnswer: false,
-    followUpPrompts: DEFAULT_FOLLOW_UPS,
+    followUpPrompts,
   };
 }
 
@@ -164,6 +147,7 @@ function buildMcqDiagnosis(
   const selectedOption = question.options.find(
     (opt) => opt.id.toUpperCase() === selectedId
   );
+  const followUpPrompts = buildFollowUpPrompts(question);
 
   if (selectedOption?.misconceptionHint) {
     return {
@@ -175,27 +159,30 @@ function buildMcqDiagnosis(
       misconceptionTitle: isChordAngleQuestion(question)
         ? selectedId === "A"
           ? "Reversed angle-to-chord relationship"
-          : "Confused equal vs. unequal central angles"
+          : "Equal vs. unequal central angles"
         : `Reconsider option ${selectedId} (${selectedOption.label})`,
+      errorIdentification: `You selected ${selectedId} (${selectedOption.label}). ${selectedOption.misconceptionHint}`,
+      conceptExplanation: question.conceptSummary,
       explanation: `You selected ${selectedId} (${selectedOption.label}). ${selectedOption.misconceptionHint}`,
       correctiveNudge:
-        "Compare the given condition against that rule and re-evaluate all options before choosing again.",
+        "Compare the given condition in the prompt against the other options and try again.",
       revealsAnswer: false,
-      followUpPrompts: isChordAngleQuestion(question)
-        ? CHORD_ANGLE_FOLLOW_UPS
-        : DEFAULT_FOLLOW_UPS,
+      followUpPrompts,
     };
   }
 
   return {
+    errorCategory: "conceptual_misunderstanding",
     misconceptionTitle: `Re-evaluate option ${selectedId}`,
-    explanation: `You chose ${selectedId}${
+    errorIdentification: `You chose ${selectedId}${
       selectedOption ? ` (${selectedOption.label})` : ""
-    }. ${question.conceptSummary}`,
+    }, which does not match the condition in the prompt.`,
+    conceptExplanation: question.conceptSummary,
+    explanation: `You chose ${selectedId}, which doesn't fit the given condition.`,
     correctiveNudge:
-      "Test each remaining option against the key condition given in the prompt and try again.",
+      "Check each option against the key condition in the prompt before choosing again.",
     revealsAnswer: false,
-    followUpPrompts: DEFAULT_FOLLOW_UPS,
+    followUpPrompts,
   };
 }
 
@@ -234,7 +221,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
           source: this.source,
           promptId: prompt.id,
           reply:
-            "Step 1: Connect the centre O to all six vertices A through F with dashed radii. Step 2: Notice these radii split the full 360° turn around O into 6 equal central angles — one for each side of the hexagon, such as the shaded angle at O opposite side AB.",
+            "Connect centre O to vertices A–F with dashed radii. Those 6 equal angles around O share the full 360° turn equally — what should one shaded angle measure?",
           visualAid: {
             type: "svg_hint",
             caption:
@@ -251,7 +238,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
           source: this.source,
           promptId: prompt.id,
           reply:
-            "Dividing 360° by 4 works when a circle is divided into 4 equal parts (like an inscribed square). Because a regular hexagon has 6 equal sides meeting the circumference, the full angle at the centre must be shared equally among all 6 sides.",
+            "Think of a pizza cut into equal slices from the centre: 4 slices give 90° each, while a hexagon's 6 equal sides mean 6 smaller equal slices sharing the same 360°.",
           latencyMs: Math.round(performance.now() - start),
         };
       }
@@ -260,7 +247,8 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
         status: "ok",
         source: this.source,
         promptId: prompt.id,
-        reply: `Look back at how you reached "${submittedAnswer.trim()}": Step 1 is knowing the total angle around the centre (360°). Step 2 is counting the sides of the regular hexagon. Check the divisor you used in Step 2 and re-divide.`,
+        reply:
+          "Simpler example: an equilateral triangle (3 equal sides) splits 360° around the centre into 3 equal angles of 120°. Use that same idea with 6 equal sides.",
         latencyMs: Math.round(performance.now() - start),
       };
     }
@@ -272,7 +260,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
           source: this.source,
           promptId: prompt.id,
           reply:
-            "Step 1: Look at the two radii meeting at centre O in each circle. Step 2: As the central angle opens wider from ∠COD to ∠AOB, the straight chord between its endpoints stretches from CD to AB.",
+            "Compare the two chords at centre O: as the angle opens wider from ∠COD to ∠AOB, the chord between the radii stretches longer. Which chord corresponds to the larger angle?",
           visualAid: {
             type: "svg_hint",
             caption:
@@ -289,7 +277,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
           source: this.source,
           promptId: prompt.id,
           reply:
-            "As a central angle increases (up to 180°), the chord moves closer to the centre and gets longer — it does not shrink. Two chords are equal only when their central angles are equal.",
+            "Picture two clock hands at O: opening them wider increases the straight-line distance between their tips (up to a diameter). Compare ∠AOB and ∠COD using that picture.",
           latencyMs: Math.round(performance.now() - start),
         };
       }
@@ -298,7 +286,8 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
         status: "ok",
         source: this.source,
         promptId: prompt.id,
-        reply: `Check the direction of the inequality in the prompt: it says ∠AOB > ∠COD. Match that same "greater than" direction to the chord attached to ∠AOB compared with the chord attached to ∠COD.`,
+        reply:
+          "Simpler example: a 30° central angle spans a short chord, while a 120° central angle in the same circle spans a much longer chord. Now match ∠AOB > ∠COD to chords AB and CD.",
         latencyMs: Math.round(performance.now() - start),
       };
     }
@@ -310,7 +299,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
           source: this.source,
           promptId: prompt.id,
           reply:
-            "Look at the two triangles formed by connecting centre O to the endpoints of chords XY and MN. All four radii (OX, OY, OM, ON) are equal and XY = MN — how does comparing those two triangles help you compare the angles marked '?' at O?",
+            "Compare △XOY and △MON inside circle O: all four radii (OX, OY, OM, ON) are equal and XY = MN. What does that imply about the angles marked '?' at O?",
           visualAid: {
             type: "svg_hint",
             caption:
@@ -328,7 +317,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
             source: this.source,
             promptId: prompt.id,
             reply:
-              "Students often think of 180° because angles on a straight line or opposite angles in a cyclic quadrilateral add up to 180°. Here, both angles meet at the centre O and are formed by two equal chords — not a straight line. What happens when you compare triangles △XOY and △MON using SSS?",
+              "Angles adding to 180° usually happen on a straight line or opposite angles of a cyclic quadrilateral. Here both angles sit at O opposite equal chords — compare △XOY and △MON by SSS.",
             latencyMs: Math.round(performance.now() - start),
           };
         }
@@ -337,7 +326,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
           source: this.source,
           promptId: prompt.id,
           reply:
-            "A larger central angle comes from a longer chord, which is a common mix-up when comparing chords quickly. Here we are given XY = MN with no chord longer than the other — how should that affect their matching triangles at O?",
+            "A larger central angle comes from a longer chord. Since XY and MN have the exact same length, compare the matching sides of △XOY and △MON.",
           latencyMs: Math.round(performance.now() - start),
         };
       }
@@ -347,18 +336,18 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
         source: this.source,
         promptId: prompt.id,
         reply:
-          "Step 1: List the three side lengths of △XOY (OX, OY, XY) and △MON (OM, ON, MN). Step 2: Check which pairs are equal using the radius and the given condition. What does that tell you about the angles at O?",
+          "Simpler example: if two identical triangles both have sides 5 cm, 5 cm, and 6 cm, their angles opposite the 6 cm side must match. Apply that same idea to △XOY and △MON.",
         latencyMs: Math.round(performance.now() - start),
       };
     }
 
-    // Generic follow-up handler for any unseen question.
+    // Generic follow-up handler for any subject/grade/question type.
     if (prompt.intent === "rule_clarification") {
       return {
         status: "ok",
         source: this.source,
         promptId: prompt.id,
-        reply: `The key idea to apply here is: ${question.conceptSummary}`,
+        reply: `Look at it from this angle: ${question.conceptSummary} Check how your answer fits that idea.`,
         latencyMs: Math.round(performance.now() - start),
       };
     }
@@ -368,7 +357,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
         status: "ok",
         source: this.source,
         promptId: prompt.id,
-        reply: `Try sketching the problem on paper and labeling every known value first. Then highlight the relationship described here: ${question.conceptSummary}`,
+        reply: `Sketch the given values from the problem and label how they connect: ${question.conceptSummary}`,
         latencyMs: Math.round(performance.now() - start),
       };
     }
@@ -377,7 +366,7 @@ export class StructuredDiagnosticProvider implements DiagnosticProvider {
       status: "ok",
       source: this.source,
       promptId: prompt.id,
-      reply: `Review how you got "${submittedAnswer.trim()}": verify the numbers or condition you copied from the prompt, check each operation in order, and test whether the result makes sense.`,
+      reply: `Start with a tiny version of the problem using simple whole numbers, apply the core rule (${question.conceptSummary}), and then re-check your answer "${submittedAnswer.trim()}".`,
       latencyMs: Math.round(performance.now() - start),
     };
   }

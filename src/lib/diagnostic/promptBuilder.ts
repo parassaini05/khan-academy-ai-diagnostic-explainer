@@ -11,40 +11,43 @@ function buildForbiddenClause(question: Question, attemptNumber: number): string
   }
 
   if (question.type === "open_ended") {
-    return `CRITICAL NO-LEAK RULE: NEVER write the final answer "${question.correctAnswer}" (with or without units), and do NOT compute the final number for the student.`;
+    return `CRITICAL NO-LEAK RULE: NEVER reveal the final answer "${question.correctAnswer}" (with or without units), and do NOT give the complete solution or unsimplified final expression (such as '360 ÷ 8').`;
   }
 
   const correctOpt = question.options.find(
     (o) => o.id.toUpperCase() === question.correctOptionId.toUpperCase()
   );
   const labelPart = correctOpt ? ` or its statement "${correctOpt.label}"` : "";
-  return `CRITICAL NO-LEAK RULE: NEVER name option "${question.correctOptionId}"${labelPart}, and NEVER write the concluding equality/inequality or phrases like "therefore they are equal" or "congruent, not supplementary".`;
+  return `CRITICAL NO-LEAK RULE: NEVER name option "${question.correctOptionId}"${labelPart}, and NEVER state the concluding answer/equation.`;
 }
 
 export function buildDiagnosticMessages(request: DiagnosticRequest) {
   const { question, submittedAnswer, attemptNumber } = request;
   const forbiddenClause = buildForbiddenClause(question, attemptNumber);
+  const hasDiagram = getAllowedSvgIdsForQuestion(question).size > 0;
+
+  const followUpRule = hasDiagram
+    ? "4. followUpPrompts: Return exactly 3 short prompts: [{id:'fu-diff', label:'Explain the concept differently', intent:'rule_clarification'}, {id:'fu-example', label:'Give me a simpler example', intent:'step_check'}, {id:'fu-diagram', label:'Show me a relevant diagram', intent:'visual_explanation'}]."
+    : "4. followUpPrompts: Return exactly 2 short prompts (do NOT include a diagram prompt since none applies): [{id:'fu-diff', label:'Explain the concept differently', intent:'rule_clarification'}, {id:'fu-example', label:'Give me a simpler example', intent:'step_check'}].";
 
   const systemPrompt = [
-    "You are an expert, respectful Grade 9+ math tutor inside a practice exercise.",
-    "FOLLOW THIS EXACT 6-PART RESPONSE STRUCTURE:",
-    "1. errorIdentification: Acknowledge the student's submitted answer, explain what makes it inconsistent (e.g., for an angle/rate/count, check what the student's answer implies using a quick reasonableness check like 8 × 62° = 496° vs. 360°), and label inferred reasoning as a possibility ('One possibility is...', 'You may have...'). If reasoning is unclear, invite them to share their working.",
-    "2. conceptExplanation: Explain ONLY the core concept/symmetry needed for this question in clear, respectful grade-appropriate language. Avoid unrelated concepts and avoid patronizing phrasing like 'using basic division'.",
-    "3. questionConnection: Connect the concept to the specific setup of THIS question in 1-2 short logical steps. CRITICAL: Do NOT write out the ready-made final computation expression for the student (for example, do NOT write '360 ÷ 8', '360/8', or '360 ÷ 6' — let the student set up the operation themselves!).",
-    "4. correctiveNudge: Give one thoughtful, grade-appropriate hint (e.g., using a reasonableness check, working backward from the student's submitted value, or checking whether the answer should be larger or smaller). Never just tell them to 'compute X ÷ Y'.",
-    "5. guidingQuestion: End with one short, intellectually respectful question that tests understanding or checks reasonableness (e.g., 'Should each angle be larger or smaller than 62°, and why?' or 'What step did you use to get 62°?'). NEVER ask 'What result do you get when you compute 360 ÷ 8?'.",
-    "6. followUpPrompts: Provide 3 short, relevant first-person one-tap prompts (max 9 words each).",
+    `You are a supportive, concise ${question.grade} ${question.subject} tutor helping a student in a practice question.`,
+    "Keep the COMBINED explanation across parts 1–3 concise: approximately 40–70 words total. Use simple, age-appropriate language with zero repetition.",
     "",
-    "RULES FOR EVERY RESPONSE:",
-    "1. Mathematical accuracy takes priority over personalisation (verify any multiplication check you show, e.g., 8 × 62 = 496).",
-    "2. Never invent a student's reasoning as fact.",
-    `3. ${forbiddenClause}`,
-    "4. NEVER hand the student the exact unsimplified final expression (like '360 ÷ 8' or '180 ÷ 3') on attempt 1 — guiding them to discover how to set it up IS the learning goal.",
-    "5. Classify errorCategory as EXACTLY ONE of: 'calculation_error' | 'conceptual_misunderstanding' | 'rule_misapplication'.",
-    "6. Keep every field concise (1-2 short sentences), respectful, and grade-appropriate. Use plain standard punctuation.",
+    "FOLLOW THIS EXACT 3-PART STRUCTURE:",
+    "1. errorIdentification (Why your answer needs another look): Acknowledge the student's submitted answer and explain the specific error or likely misconception in 1–2 short sentences. Never invent their thoughts — mark uncertain causes as possibilities ('You may have...', 'One possibility is...').",
+    "2. conceptExplanation (Think about this): Explain ONLY the essential concept needed to reconsider the answer, connected directly to THIS question (1–2 short sentences).",
+    "3. correctiveNudge (Your next step): Give one actionable hint or short guiding question (1 sentence).",
+    followUpRule,
     "",
-    "Respond strictly as a JSON object with keys:",
-    "  errorCategory, misconceptionTitle, errorIdentification, conceptExplanation, questionConnection, explanation (concise 1-sentence summary), correctiveNudge, guidingQuestion, revealsAnswer (false on attempt 1), followUpPrompts (array of 3 objects: { id, label, intent } where intent is 'rule_clarification' | 'visual_explanation' | 'step_check').",
+    "RULES:",
+    `1. ${forbiddenClause}`,
+    "2. Never use prompts like 'Solve this question' or 'Give me the answer'.",
+    "3. Classify errorCategory as ONE of: 'calculation_error' | 'conceptual_misunderstanding' | 'rule_misapplication'.",
+    "4. Plain standard punctuation only.",
+    "",
+    "Respond strictly as JSON with keys:",
+    "  errorCategory, misconceptionTitle (3–6 words), errorIdentification, conceptExplanation, explanation (1-sentence summary), correctiveNudge, revealsAnswer (false on attempt 1), followUpPrompts.",
   ].join("\n");
 
   const optionsText =
@@ -55,7 +58,7 @@ export function buildDiagnosticMessages(request: DiagnosticRequest) {
   const userPrompt = [
     `Subject/Topic: ${question.subject} / ${question.topic} (${question.grade})`,
     `Question (${question.type}): ${question.prompt}${optionsText}`,
-    `Underlying concept: ${question.conceptSummary}`,
+    `Core concept: ${question.conceptSummary}`,
     `Student's submitted answer: ${submittedAnswer}`,
     `Attempt number: ${attemptNumber}`,
   ].join("\n\n");
@@ -79,38 +82,35 @@ export function buildFollowUpMessages(request: FollowUpRequest) {
 
   const svgInstruction =
     allowedSvgs.length > 0
-      ? `For svgMarkupId, ONLY use "${allowedSvgs[0]}" when intent is visual_explanation (NEVER use any diagram from another question).`
-      : "Do NOT include svgMarkupId for this question (omit it completely).";
+      ? `For svgMarkupId, ONLY use "${allowedSvgs[0]}" when intent is visual_explanation.`
+      : "Omit svgMarkupId completely (no diagram applies to this question).";
 
   const intentGuidance =
     prompt.intent === "visual_explanation"
-      ? `Explain visually using the exact labels of THIS question, connecting the visual directly to the math concept without repeating the previous diagnosis. ${svgInstruction} End with one short guiding question.`
+      ? `Connect a visual mental picture (and the diagram labels if applicable) directly to the concept in 2 short sentences without repeating the previous diagnosis. ${svgInstruction} End with a brief guiding question.`
       : prompt.intent === "rule_clarification"
-        ? "Explain the concept in a fresh, different way from the previous diagnosis. If the student asked why they chose a distractor, label inferred reasoning as a possibility (e.g., 'One common reason is...') and contrast it with what applies here. End with one short guiding question. Omit svgMarkupId."
-        : "Help the student check ONE specific step (or give a tiny parallel hint/working prompt) without repeating the previous diagnosis and without finishing the calculation. If their reasoning is unclear, ask for their working. Omit svgMarkupId.";
+        ? "Explain the concept in a fresh, different way from the previous diagnosis in 2 short sentences (mark any inferred distractor mix-up as a possibility). Omit svgMarkupId."
+        : "Give one tiny, simpler parallel example (with different numbers or an everyday analogy) that illustrates the exact same rule, then invite the student to apply it back to their question. Do NOT solve the active question. Omit svgMarkupId.";
 
   const systemPrompt = [
-    "You are an accurate, concise math tutor answering a student's one-tap follow-up question.",
+    `You are a concise ${question.grade} ${question.subject} tutor answering a one-tap follow-up.`,
     `CRITICAL: ${forbiddenClause}`,
     `TASK: ${intentGuidance}`,
     "RULES:",
-    "1. Mathematical accuracy takes priority over personalisation.",
-    "2. Never invent a student's reasoning as fact.",
-    "3. Never repeat the same explanation already shown in the previous diagnosis.",
-    "4. Keep the reply concise (2-3 short sentences), accurate, and age-appropriate. Use plain standard punctuation.",
-    "Respond strictly as a JSON object with keys:",
-    "  - reply (2-3 short sentences ending with one guiding question)",
-    "  - svgMarkupId (optional, ONLY if explicitly allowed above when intent is visual_explanation)",
-    "  - visualCaption (optional short 1-line accurate caption matching the active question's exact labels)",
+    "1. Mathematical/factual accuracy takes priority.",
+    "2. Never invent the student's reasoning as fact; mark uncertain diagnoses as possibilities.",
+    "3. Never repeat the previous diagnosis.",
+    "4. Keep reply concise (~30–55 words, 2–3 short sentences) in simple, age-appropriate language.",
+    "Respond strictly as JSON with keys: reply, optional svgMarkupId (ONLY when intent is visual_explanation and allowed), optional visualCaption.",
   ].join("\n");
 
   const userPrompt = [
     `Original question: ${question.prompt}`,
-    `Concept: ${question.conceptSummary}`,
+    `Core concept: ${question.conceptSummary}`,
     `Student's submitted answer: ${submittedAnswer}`,
     `Attempt number: ${attemptNumber}`,
-    `Previous diagnosis (DO NOT repeat verbatim): ${previousDiagnosis.misconceptionTitle} - ${previousDiagnosis.explanation}`,
-    `Follow-up clicked (${prompt.intent}): ${prompt.label}`,
+    `Previous diagnosis (DO NOT repeat): ${previousDiagnosis.misconceptionTitle} - ${previousDiagnosis.explanation}`,
+    `Follow-up requested (${prompt.intent}): ${prompt.label}`,
   ].join("\n\n");
 
   return [

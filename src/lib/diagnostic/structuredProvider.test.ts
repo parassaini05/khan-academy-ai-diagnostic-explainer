@@ -104,5 +104,21 @@ describe("Phase 3 — StructuredDiagnosticProvider", () => {
     expect(res.explanation.toLowerCase()).not.toContain("hexagon");
     expect(res.explanation.toLowerCase()).not.toContain("circle");
     expect(res.explanation).toContain("8");
+    expect(res.followUpPrompts.map((p) => p.label)).toEqual([
+      "Explain the concept differently",
+      "Give me a simpler example",
+    ]);
+
+    const mainWords = [
+      res.errorIdentification,
+      res.conceptExplanation,
+      res.correctiveNudge,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim()
+      .split(/\s+/).length;
+    expect(mainWords).toBeGreaterThanOrEqual(25);
+    expect(mainWords).toBeLessThanOrEqual(75);
   });
 });

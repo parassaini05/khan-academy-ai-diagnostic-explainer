@@ -100,12 +100,14 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
     expect(card).toBeInTheDocument();
     expect(card.textContent).toContain("360°");
     expect(
-      screen.getByText(/incorrect division of 360°/i)
+      screen.getByText(/why your answer needs another look/i)
     ).toBeInTheDocument();
+    expect(screen.getByText(/think about this/i)).toBeInTheDocument();
+    expect(screen.getByText(/your next step/i)).toBeInTheDocument();
     expect(card.textContent).not.toMatch(/\b60°?\b/);
 
     fireEvent.click(
-      screen.getByRole("button", { name: /picture of the radii/i })
+      screen.getByRole("button", { name: /show me a relevant diagram/i })
     );
 
     expect(await screen.findByText(/you asked:/i)).toBeInTheDocument();
@@ -126,7 +128,7 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
     fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
 
     expect(
-      await screen.findByText(/reversed angle-to-chord relationship/i)
+      await screen.findByText(/why your answer needs another look/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/reverses the relationship/i)).toBeInTheDocument();
   });

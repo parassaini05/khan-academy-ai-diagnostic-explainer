@@ -82,6 +82,9 @@ export class LiveLLMProvider implements DiagnosticProvider {
       signal
     );
 
+    const allowedSvgs = getAllowedSvgIdsForQuestion(request.question);
+    const hasDiagram = allowedSvgs.size > 0;
+
     const rawPrompts = Array.isArray(parsed.followUpPrompts)
       ? parsed.followUpPrompts
       : [];
@@ -90,27 +93,36 @@ export class LiveLLMProvider implements DiagnosticProvider {
       "visual_explanation",
       "step_check",
     ]);
+    const bannedPromptPattern =
+      /\b(solve this|give me the answer|tell me the answer|show the answer)\b/i;
+
     const normalizedPrompts = rawPrompts
       .slice(0, 3)
       .map((item, idx) => {
         const obj = (item ?? {}) as Record<string, unknown>;
         const rawIntent = String(obj.intent ?? "");
+        const intent = allowedIntents.has(rawIntent)
+          ? (rawIntent as
+              | "rule_clarification"
+              | "visual_explanation"
+              | "step_check")
+          : idx === 0
+            ? "rule_clarification"
+            : idx === 1
+              ? "step_check"
+              : "visual_explanation";
         return {
           id: String(obj.id ?? `fu-${idx + 1}`),
           label: String(obj.label ?? "").trim(),
-          intent: allowedIntents.has(rawIntent)
-            ? (rawIntent as
-                | "rule_clarification"
-                | "visual_explanation"
-                | "step_check")
-            : idx === 0
-              ? "rule_clarification"
-              : idx === 1
-                ? "visual_explanation"
-                : "step_check",
+          intent,
         };
       })
-      .filter((p) => p.label.length > 0);
+      .filter(
+        (p) =>
+          p.label.length > 0 &&
+          !bannedPromptPattern.test(p.label) &&
+          (hasDiagram || p.intent !== "visual_explanation")
+      );
 
     const allowedCategories = new Set([
       "calculation_error",
@@ -153,6 +165,28 @@ export class LiveLLMProvider implements DiagnosticProvider {
       conceptExplanation ||
       "Let's review the key concept for this question.";
 
+    const defaultPrompts = [
+      {
+        id: "fu-diff",
+        label: "Explain the concept differently",
+        intent: "rule_clarification" as const,
+      },
+      {
+        id: "fu-example",
+        label: "Give me a simpler example",
+        intent: "step_check" as const,
+      },
+      ...(hasDiagram
+        ? [
+            {
+              id: "fu-diagram",
+              label: "Show me a relevant diagram",
+              intent: "visual_explanation" as const,
+            },
+          ]
+        : []),
+    ];
+
     return {
       status: "ok",
       source: this.source,
@@ -166,25 +200,7 @@ export class LiveLLMProvider implements DiagnosticProvider {
       guidingQuestion,
       revealsAnswer: Boolean(parsed.revealsAnswer ?? false),
       followUpPrompts:
-        normalizedPrompts.length >= 2
-          ? normalizedPrompts
-          : [
-              {
-                id: "fu-rule",
-                label: "Why doesn't this rule apply here?",
-                intent: "rule_clarification",
-              },
-              {
-                id: "fu-visual",
-                label: "Can you show me a visual explanation?",
-                intent: "visual_explanation",
-              },
-              {
-                id: "fu-step",
-                label: "Can you help me check my previous step?",
-                intent: "step_check",
-              },
-            ],
+        normalizedPrompts.length >= 2 ? normalizedPrompts : defaultPrompts,
       latencyMs: Math.round(performance.now() - start),
     } as DiagnosticResponse;
   }
