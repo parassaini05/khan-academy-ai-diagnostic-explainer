@@ -112,12 +112,12 @@ export async function POST(request: Request) {
             {
               role: "system",
               content: [
-                "You are a warm, non-judgmental math coach summarizing a student's specific mistakes from this practice session.",
+                "You are a crisp, non-judgmental math coach summarizing the EXACT steps a student needs to focus on based on their recorded mistakes.",
                 "Return strictly JSON with keys:",
                 "- headline (short encouraging summary, max 10 words)",
                 "- encouragement (1-2 supportive sentences referencing their progress)",
-                "- focusAreas (array of 1-3 SPECIFIC, concrete skills derived directly from the recorded misconceptions — e.g., 'Dividing 360° by the exact number of sides (6 for hexagon, 8 for octagon)', 'Linking a larger central angle to a longer chord in the same circle', 'Using SSS/equilateral triangles when a chord equals the radius'. NEVER output vague labels like 'Circle geometry', 'Circles', 'Geometry', 'Math basics', or 'Central angle division'.)",
-                "- recommendedNextStep (1 concrete, actionable practice step tied to the top specific focus area)",
+                "- focusAreas (array of 1-3 ultra-specific action items telling the student EXACTLY what to fix and which step to check — include the exact error/number/condition from recurringMisconceptions. Examples: 'Count every side of the polygon before dividing 360° (e.g., 6 for a hexagon, not 4)', 'Sanity-check your division by multiplying back (e.g., verify sides × angle = 360°)', 'Keep 180° straight-line/cyclic-quadrilateral rules separate from central angles formed by equal chords (XY = MN)'. FORBID broad phrases like 'Circle geometry', 'Central angle division', or 'Dividing 360° by equal arcs' without naming the exact mistake/check.)",
+                "- recommendedNextStep (1 concrete, 1-sentence practice action tied directly to the #1 mistake)",
               ].join("\n"),
             },
             {
