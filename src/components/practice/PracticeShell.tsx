@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, PanelLeft, Sparkles, Wrench } from "lucide-react";
+import { ArrowRight, ArrowUpRight, PanelLeft, Sparkles } from "lucide-react";
 import { ActionBar } from "@/components/practice/ActionBar";
 import { LessonSidebar } from "@/components/practice/LessonSidebar";
 import {
@@ -14,7 +14,6 @@ import { DiagnosticFallback } from "@/components/diagnostic/DiagnosticFallback";
 import { DiagnosticSkeleton } from "@/components/diagnostic/DiagnosticSkeleton";
 import { FeedbackSummaryPanel } from "@/components/diagnostic/FeedbackSummaryPanel";
 import type { FollowUpThreadItem } from "@/components/diagnostic/FollowUpThread";
-import { SimulationToggle } from "@/components/dev/SimulationToggle";
 import { requestDiagnosis, requestFollowUp } from "@/lib/diagnostic/client";
 import type {
   DiagnosticFallbackResult,
@@ -48,12 +47,14 @@ interface PracticeShellProps {
   questions: Question[];
   learnerMemory?: LearnerMemoryPort;
   enableV2MemoryByDefault?: boolean;
+  initialSimulationMode?: SimulationMode;
 }
 
 export function PracticeShell({
   questions,
   learnerMemory,
   enableV2MemoryByDefault = false,
+  initialSimulationMode = "none",
 }: PracticeShellProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -80,12 +81,11 @@ export function PracticeShell({
   >({});
   const [hintsOpen, setHintsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [reviewerOpen, setReviewerOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [aiAssistedQuestionIds, setAiAssistedQuestionIds] = useState<
     Record<string, true>
   >({});
-  const [simulationMode, setSimulationMode] = useState<SimulationMode>("none");
+  const simulationMode: SimulationMode = initialSimulationMode;
   const [diagnostic, setDiagnostic] = useState<DiagnosticResponse | null>(null);
   const [fallback, setFallback] = useState<DiagnosticFallbackResult | null>(
     null
@@ -436,47 +436,6 @@ export function PracticeShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setReviewerOpen((open) => !open)}
-                aria-expanded={reviewerOpen}
-                aria-label="Reviewer tools"
-                title="Reviewer tools"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-              >
-                <Wrench className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              {reviewerOpen ? (
-                <div
-                  role="dialog"
-                  aria-label="Reviewer controls"
-                  className="absolute right-0 top-10 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-surface-border bg-surface-card p-4 text-ink-primary shadow-lg space-y-3"
-                >
-                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                    Reviewer Tools (Hidden from learners)
-                  </p>
-                  <SimulationToggle
-                    value={simulationMode}
-                    onChange={setSimulationMode}
-                  />
-                  <label className="flex items-center gap-2 rounded-lg border border-surface-border bg-surface-subtle/70 px-3 py-2 text-xs font-medium text-ink-secondary cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={v2Enabled}
-                      onChange={(e) => {
-                        setV2Enabled(e.target.checked);
-                        if (!e.target.checked) setPatternAlert(null);
-                      }}
-                      className="h-3.5 w-3.5 accent-indigo-600"
-                    />
-                    <span>V2 Pattern Alerts</span>
-                  </label>
-                </div>
-              ) : null}
-            </div>
-
             <a
               href={LEARNER_HOME_URL}
               target="_blank"

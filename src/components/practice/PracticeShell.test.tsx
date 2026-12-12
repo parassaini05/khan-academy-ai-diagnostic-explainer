@@ -130,17 +130,18 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
     expect(screen.getByText(/reverses the relationship/i)).toBeInTheDocument();
   });
 
-  it.each(["simulate_error", "simulate_invalid"])(
+  it.each(["simulate_error", "simulate_invalid"] as const)(
     "falls back cleanly to Hint and Watch Video on %s",
     async (modeValue) => {
       mockFetchWithStructuredProvider();
 
-      render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+      render(
+        <PracticeShell
+          questions={SAMPLE_QUESTIONS}
+          initialSimulationMode={modeValue}
+        />
+      );
 
-      fireEvent.click(screen.getByRole("button", { name: /reviewer tools/i }));
-      fireEvent.change(screen.getByLabelText(/test ai failure/i), {
-        target: { value: modeValue },
-      });
       fireEvent.change(screen.getByLabelText(/your answer/i), {
         target: { value: "90°" },
       });
@@ -158,15 +159,16 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
     }
   );
 
-  it("falls back cleanly within ~3s on simulate_timeout", async () => {
+  it("falls back cleanly within ~6s on simulate_timeout", async () => {
     mockFetchWithStructuredProvider();
 
-    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+    render(
+      <PracticeShell
+        questions={SAMPLE_QUESTIONS}
+        initialSimulationMode="simulate_timeout"
+      />
+    );
 
-    fireEvent.click(screen.getByRole("button", { name: /reviewer tools/i }));
-    fireEvent.change(screen.getByLabelText(/test ai failure/i), {
-      target: { value: "simulate_timeout" },
-    });
     fireEvent.change(screen.getByLabelText(/your answer/i), {
       target: { value: "90°" },
     });
@@ -178,7 +180,7 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
           screen.getByText(/ai explanation temporarily unavailable/i)
         ).toBeInTheDocument();
       },
-      { timeout: 4500 }
+      { timeout: 7500 }
     );
-  });
+  }, 10000);
 });

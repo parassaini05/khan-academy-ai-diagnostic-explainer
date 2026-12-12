@@ -7,8 +7,8 @@ import {
 import { StructuredDiagnosticProvider } from "@/lib/diagnostic/providers/structuredProvider";
 import { FollowUpRequestSchema } from "@/lib/diagnostic/types";
 
-const SIMULATED_TIMEOUT_MS = 3500;
-const LIVE_LLM_BUDGET_MS = 2400;
+const SIMULATED_TIMEOUT_MS = 6500;
+const LIVE_LLM_BUDGET_MS = 5200;
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

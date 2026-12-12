@@ -9,7 +9,7 @@ import {
   type FollowUpResponse,
 } from "@/lib/diagnostic/types";
 
-export const DIAGNOSTIC_TIMEOUT_MS = 3000;
+export const DIAGNOSTIC_TIMEOUT_MS = 6000;
 
 function makeFallback(
   reason: DiagnosticFallbackReason,
