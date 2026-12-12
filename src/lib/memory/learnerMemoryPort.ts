@@ -3,11 +3,19 @@
  * V1 uses NoOpLearnerMemory so the MVP works with zero persistence or profiles.
  */
 
+import type { ErrorCategory } from "@/lib/diagnostic/types";
+
 export interface LearnerPatternEvent {
   learnerId: string;
   questionId: string;
+  subject?: string;
+  grade?: string;
   topic: string;
+  skill?: string;
   misconceptionTag: string;
+  errorCategory?: ErrorCategory;
+  conceptSummary?: string;
+  isPossibleInterpretation?: boolean;
   timestamp: string;
 }
 

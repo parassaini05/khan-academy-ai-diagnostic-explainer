@@ -34,8 +34,14 @@ function safeWriteEvents(events: LearnerPatternEvent[]): void {
 
 export interface MisconceptionGroup {
   topic: string;
+  skill?: string;
   misconceptionTag: string;
+  errorCategory?: LearnerPatternEvent["errorCategory"];
+  conceptSummary?: string;
+  questionIds: string[];
   count: number;
+  confirmed: boolean;
+  isRecurringPattern: boolean;
   lastSeen: string;
 }
 
@@ -69,14 +75,29 @@ export class LocalStorageLearnerMemory implements LearnerMemoryPort {
       const existing = map.get(key);
       if (existing) {
         existing.count += 1;
+        if (!existing.questionIds.includes(event.questionId)) {
+          existing.questionIds.push(event.questionId);
+        }
         if (event.timestamp > existing.lastSeen) {
           existing.lastSeen = event.timestamp;
         }
+        existing.isRecurringPattern = existing.count >= this.threshold;
+        existing.confirmed =
+          existing.confirmed ||
+          existing.count >= this.threshold ||
+          event.isPossibleInterpretation === false;
       } else {
+        const isConfirmed = event.isPossibleInterpretation === false;
         map.set(key, {
           topic,
+          skill: event.skill,
           misconceptionTag: tag,
+          errorCategory: event.errorCategory,
+          conceptSummary: event.conceptSummary,
+          questionIds: [event.questionId],
           count: 1,
+          confirmed: isConfirmed,
+          isRecurringPattern: false,
           lastSeen: event.timestamp,
         });
       }

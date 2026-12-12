@@ -1,232 +1,287 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
+  AlertCircle,
+  ArrowRight,
+  Award,
+  BookOpen,
   CheckCircle2,
   Compass,
   RotateCcw,
   Sparkles,
-  TrendingUp,
+  Target,
   X,
 } from "lucide-react";
 import type { MasteryLevel, Question } from "@/lib/diagnostic/types";
 import type { MisconceptionGroup } from "@/lib/memory/localStorageLearnerMemory";
-
-interface AiSummaryData {
-  status: "ok";
-  source: "llm" | "structured_rule";
-  headline: string;
-  encouragement: string;
-  focusAreas: string[];
-  recommendedNextStep: string;
-}
+import { buildFeedbackSummary } from "@/lib/summary/buildFeedbackSummary";
 
 interface FeedbackSummaryPanelProps {
   questions: Question[];
+  attemptsByQuestion: Record<string, number>;
   masteryByQuestion: Record<string, MasteryLevel>;
+  aiAssistedQuestionIds: Record<string, boolean>;
   groups: MisconceptionGroup[];
-  questionsSolvedWithAi: number;
   onClose: () => void;
   onResetMemory: () => void;
+  onStartTargetedPractice?: (questionIds: string[]) => void;
 }
 
 export function FeedbackSummaryPanel({
   questions,
+  attemptsByQuestion,
   masteryByQuestion,
+  aiAssistedQuestionIds,
   groups,
-  questionsSolvedWithAi,
   onClose,
   onResetMemory,
+  onStartTargetedPractice,
 }: FeedbackSummaryPanelProps) {
-  const [summary, setSummary] = useState<AiSummaryData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const report = buildFeedbackSummary({
+    questions,
+    attemptsByQuestion,
+    masteryByQuestion,
+    aiAssistedQuestionIds,
+    misconceptionGroups: groups,
+  });
 
-  const solvedCount = questions.filter((q) => {
-    const level = masteryByQuestion[q.id];
-    return level === "proficient" || level === "familiar";
-  }).length;
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-
-    fetch("/api/pattern-alert", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        solvedCount,
-        totalQuestions: questions.length,
-        groups: groups.map(({ topic, misconceptionTag, count }) => ({
-          topic,
-          misconceptionTag,
-          count,
-        })),
-      }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: AiSummaryData | null) => {
-        if (active) setSummary(data);
-      })
-      .catch(() => {
-        if (active) setSummary(null);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [solvedCount, questions.length, groups]);
+  const { performance, strengths, conceptsToStrengthen, misconceptions, recommendation } =
+    report;
 
   return (
     <section
       role="region"
-      aria-label="Complete AI Feedback Summary"
-      className="rounded-xl border border-indigo-200 border-l-4 border-l-indigo-600 bg-surface-card p-5 space-y-4 shadow-card"
+      aria-label="AI Feedback Summary"
+      className="rounded-xl border border-indigo-200 border-l-4 border-l-indigo-600 bg-surface-card p-5 space-y-5 shadow-card"
     >
-      <div className="flex items-start justify-between gap-2">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 border-b border-surface-border pb-3">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-indigo-700">
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           <span>AI Feedback Summary</span>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close AI feedback summary"
-          className="rounded-md p-1 text-ink-muted hover:bg-surface-subtle hover:text-ink-primary transition-colors"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Progress snapshot */}
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
-          <p className="text-lg font-bold text-ink-primary">
-            {solvedCount}/{questions.length}
-          </p>
-          <p className="text-[11px] font-medium text-ink-muted">Solved</p>
-        </div>
-        <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
-          <p className="text-lg font-bold text-brand-primary">
-            {questionsSolvedWithAi}
-          </p>
-          <p className="text-[11px] font-medium text-ink-muted">
-            Solved with AI
-          </p>
-        </div>
-        <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
-          <p className="text-lg font-bold text-indigo-700">{groups.length}</p>
-          <p className="text-[11px] font-medium text-ink-muted">
-            Mistakes spotted
-          </p>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onResetMemory}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-surface-subtle hover:text-ink-primary transition-colors"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            Start over
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close AI feedback summary"
+            className="rounded-md p-1 text-ink-muted hover:bg-surface-subtle hover:text-ink-primary transition-colors"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
-      {/* Independent vs AI-assisted summary line */}
-      <p className="text-xs text-ink-secondary leading-relaxed">
-        {solvedCount === 0
-          ? "Solve a question to see how many you completed independently vs. with AI help."
-          : questionsSolvedWithAi === 0
-            ? `You solved all ${solvedCount} ${solvedCount === 1 ? "question" : "questions"} on your own without AI help.`
-            : `You solved ${questionsSolvedWithAi} of ${solvedCount} ${solvedCount === 1 ? "question" : "questions"} using AI help, and ${solvedCount - questionsSolvedWithAi} on your own.`}
-      </p>
+      {/* 1. Overall Performance */}
+      <div className="space-y-2.5">
+        <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">
+          1. Overall Performance
+        </h2>
 
-      {/* AI Coach Summary */}
-      {loading ? (
-        <div className="space-y-2 animate-pulse" aria-live="polite">
-          <div className="h-4 w-3/4 rounded bg-indigo-100" />
-          <div className="h-3.5 w-full rounded bg-indigo-50" />
-          <div className="h-3.5 w-5/6 rounded bg-indigo-50" />
-        </div>
-      ) : summary ? (
-        <div className="space-y-3" aria-live="polite">
-          <h2 className="text-base font-semibold text-ink-primary leading-snug">
-            {summary.headline}
-          </h2>
-
-          <p className="text-sm text-ink-secondary leading-relaxed">
-            {summary.encouragement}
-          </p>
-
-          {summary.focusAreas.length > 0 ? (
-            <div className="space-y-1.5">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-primary">
-                <TrendingUp className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                Focus areas
-              </p>
-              <ul className="space-y-1 text-xs text-ink-secondary">
-                {summary.focusAreas.map((area, idx) => (
-                  <li
-                    key={idx}
-                    className="rounded-md bg-indigo-50/70 px-3 py-1.5 border border-indigo-100"
-                  >
-                    {area}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <div className="flex items-start gap-2 rounded-lg border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5">
-            <Compass
-              className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <p className="text-xs sm:text-sm font-medium text-ink-primary leading-relaxed">
-              {summary.recommendedNextStep}
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
+            <p className="text-base font-bold text-ink-primary">
+              {performance.attemptedCount}/{performance.totalQuestions}
+            </p>
+            <p className="text-[11px] font-medium text-ink-muted">
+              Attempted
+            </p>
+          </div>
+          <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
+            <p className="text-base font-bold text-status-correct">
+              {performance.completedCorrectlyCount}/{performance.totalQuestions}
+            </p>
+            <p className="text-[11px] font-medium text-ink-muted">
+              Solved correctly
+            </p>
+          </div>
+          <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
+            <p className="text-base font-bold text-teal-700">
+              {performance.solvedIndependentlyCount}
+            </p>
+            <p className="text-[11px] font-medium text-ink-muted">
+              Solved independently
+            </p>
+          </div>
+          <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
+            <p className="text-base font-bold text-brand-primary">
+              {performance.solvedWithAiCount}
+            </p>
+            <p className="text-[11px] font-medium text-ink-muted">
+              Solved with AI help
             </p>
           </div>
         </div>
-      ) : null}
 
-      {/* Mistakes worked through (clearer than internal "Recorded history") */}
-      {groups.length > 0 ? (
-        <div className="border-t border-surface-border pt-3 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-ink-primary">
-                Mistakes you worked through
-              </p>
-              <p className="text-[11px] text-ink-muted">
-                Topics where AI helped you spot an error, and how often each happened.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onResetMemory}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink-primary shrink-0"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              Start over
-            </button>
-          </div>
+        <p className="text-xs text-ink-secondary leading-relaxed">
+          {performance.masteryNote}
+        </p>
+      </div>
+
+      {/* 2. What You Did Well */}
+      <div className="border-t border-surface-border pt-4 space-y-2">
+        <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary">
+          <Award className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
+          2. What You Did Well
+        </h2>
+
+        {strengths.items.length > 0 ? (
           <ul className="space-y-1.5">
-            {groups.map((group) => (
+            {strengths.items.map((item) => (
               <li
-                key={`${group.topic}-${group.misconceptionTag}`}
-                className="flex items-center justify-between gap-2 rounded-md border border-surface-border bg-white px-3 py-2 text-xs"
+                key={`${item.subject}-${item.concept}`}
+                className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs space-y-0.5"
               >
-                <div className="min-w-0">
-                  <p className="font-medium text-ink-primary leading-snug">
-                    {group.misconceptionTag}
-                  </p>
-                  <p className="text-[11px] text-ink-muted">{group.topic}</p>
-                </div>
-                <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 whitespace-nowrap">
-                  {group.count} {group.count === 1 ? "time" : "times"}
-                </span>
+                <p className="font-semibold text-ink-primary">{item.concept}</p>
+                <p className="text-ink-secondary">{item.summary}</p>
               </li>
             ))}
           </ul>
-        </div>
-      ) : (
-        <p className="flex items-center gap-2 text-xs text-ink-muted border-t border-surface-border pt-3">
-          <CheckCircle2 className="h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
-          No recurring misconceptions recorded yet.
+        ) : (
+          <p className="text-xs text-ink-muted leading-relaxed">
+            {strengths.emptyReason}
+          </p>
+        )}
+      </div>
+
+      {/* 3. Concepts to Strengthen */}
+      <div className="border-t border-surface-border pt-4 space-y-2">
+        <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary">
+          <BookOpen className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+          3. Concepts to Strengthen
+        </h2>
+
+        {conceptsToStrengthen.items.length > 0 ? (
+          <ul className="space-y-2">
+            {conceptsToStrengthen.items.map((item) => (
+              <li
+                key={`${item.subject}-${item.concept}`}
+                className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2.5 text-xs space-y-1"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-ink-primary leading-snug">
+                    {item.concept}
+                  </p>
+                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 whitespace-nowrap">
+                    {item.hasUnsolved
+                      ? "Needs review"
+                      : `${item.wrongAttempts} ${item.wrongAttempts === 1 ? "mistake" : "mistakes"}`}
+                  </span>
+                </div>
+                <p className="text-ink-secondary leading-relaxed">
+                  {item.explanation}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="flex items-center gap-1.5 text-xs text-ink-muted leading-relaxed">
+            <CheckCircle2
+              className="h-3.5 w-3.5 text-teal-600 shrink-0"
+              aria-hidden="true"
+            />
+            {conceptsToStrengthen.emptyReason}
+          </p>
+        )}
+      </div>
+
+      {/* 4. Misconceptions Identified */}
+      <div className="border-t border-surface-border pt-4 space-y-2">
+        <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary">
+          <AlertCircle
+            className="h-3.5 w-3.5 text-indigo-600"
+            aria-hidden="true"
+          />
+          4. Misconceptions Identified
+        </h2>
+
+        {misconceptions.items.length > 0 ? (
+          <ul className="space-y-2">
+            {misconceptions.items.map((item) => (
+              <li
+                key={`${item.topic}-${item.label}`}
+                className="rounded-lg border border-surface-border bg-white px-3 py-2.5 text-xs space-y-1"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-ink-primary leading-snug">
+                    {item.label}
+                  </p>
+                  <span className="shrink-0 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 whitespace-nowrap">
+                    {item.count} {item.count === 1 ? "time" : "times"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                  <span
+                    className={`rounded px-1.5 py-0.5 ${
+                      item.certainty === "confirmed"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {item.certainty === "confirmed"
+                      ? "Confirmed misconception"
+                      : "Possible interpretation"}
+                  </span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">
+                    {item.isRecurringPattern
+                      ? "Recurring pattern"
+                      : "One-time observation"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-ink-muted leading-relaxed">
+                  {item.evidenceNote}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-ink-muted leading-relaxed">
+            {misconceptions.emptyReason}
+          </p>
+        )}
+
+        {misconceptions.insufficientEvidenceNote ? (
+          <p className="text-[11px] text-ink-muted italic leading-relaxed">
+            {misconceptions.insufficientEvidenceNote}
+          </p>
+        ) : null}
+      </div>
+
+      {/* 5. Recommended Next Step */}
+      <div className="border-t border-surface-border pt-4 space-y-3">
+        <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary">
+          <Compass className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+          5. Recommended Next Step
+        </h2>
+
+        <p className="rounded-lg border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-ink-primary leading-relaxed">
+          {recommendation.nextStep}
         </p>
-      )}
+
+        {recommendation.actionLabel &&
+        recommendation.targetedQuestionIds.length > 0 &&
+        onStartTargetedPractice ? (
+          <button
+            type="button"
+            onClick={() =>
+              onStartTargetedPractice(recommendation.targetedQuestionIds)
+            }
+            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
+          >
+            <Target className="h-4 w-4" aria-hidden="true" />
+            <span>{recommendation.actionLabel}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
     </section>
   );
 }
