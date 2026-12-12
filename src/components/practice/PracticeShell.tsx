@@ -1,0 +1,681 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, PanelLeft, Sparkles, Wrench } from "lucide-react";
+import { ActionBar } from "@/components/practice/ActionBar";
+import { LessonSidebar } from "@/components/practice/LessonSidebar";
+import {
+  QuestionCard,
+  type QuestionFeedbackState,
+} from "@/components/practice/QuestionCard";
+import { ResourcePanel } from "@/components/practice/ResourcePanel";
+import { DiagnosticCard } from "@/components/diagnostic/DiagnosticCard";
+import { DiagnosticFallback } from "@/components/diagnostic/DiagnosticFallback";
+import { DiagnosticSkeleton } from "@/components/diagnostic/DiagnosticSkeleton";
+import { FeedbackSummaryPanel } from "@/components/diagnostic/FeedbackSummaryPanel";
+import type { FollowUpThreadItem } from "@/components/diagnostic/FollowUpThread";
+import { SimulationToggle } from "@/components/dev/SimulationToggle";
+import { requestDiagnosis, requestFollowUp } from "@/lib/diagnostic/client";
+import type {
+  DiagnosticFallbackResult,
+  DiagnosticResponse,
+  FollowUpPrompt,
+  MasteryLevel,
+  Question,
+  SimulationMode,
+} from "@/lib/diagnostic/types";
+import { evaluateAnswer } from "@/lib/evaluation/evaluateAnswer";
+import {
+  defaultLearnerMemory,
+  type LearnerMemoryPort,
+  type PatternAlert,
+} from "@/lib/memory/learnerMemoryPort";
+import { LocalStorageLearnerMemory } from "@/lib/memory/localStorageLearnerMemory";
+
+const LEARNER_HOME_URL =
+  "https://www.khanacademy.org/profile/me/courses?learn=1";
+
+export type PracticeUiState =
+  | "idle"
+  | "evaluating"
+  | "correct"
+  | "diagnosing"
+  | "diagnostic_ready"
+  | "follow_up_loading"
+  | "fallback_active";
+
+interface PracticeShellProps {
+  questions: Question[];
+  learnerMemory?: LearnerMemoryPort;
+  enableV2MemoryByDefault?: boolean;
+}
+
+export function PracticeShell({
+  questions,
+  learnerMemory,
+  enableV2MemoryByDefault = false,
+}: PracticeShellProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [uiState, setUiState] = useState<PracticeUiState>("idle");
+  const [validationMessage, setValidationMessage] = useState<string | null>(
+    null
+  );
+  const [attemptsByQuestion, setAttemptsByQuestion] = useState<
+    Record<string, number>
+  >({});
+  const [masteryByQuestion, setMasteryByQuestion] = useState<
+    Record<string, MasteryLevel>
+  >({});
+  const [lockedQuestions, setLockedQuestions] = useState<
+    Record<
+      string,
+      {
+        answer: string;
+        outcome: "correct" | "incorrect";
+        diagnostic: DiagnosticResponse | null;
+        followUpItems: FollowUpThreadItem[];
+      }
+    >
+  >({});
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [reviewerOpen, setReviewerOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [aiAssistedQuestionIds, setAiAssistedQuestionIds] = useState<
+    Record<string, true>
+  >({});
+  const [simulationMode, setSimulationMode] = useState<SimulationMode>("none");
+  const [diagnostic, setDiagnostic] = useState<DiagnosticResponse | null>(null);
+  const [fallback, setFallback] = useState<DiagnosticFallbackResult | null>(
+    null
+  );
+  const [followUpItems, setFollowUpItems] = useState<FollowUpThreadItem[]>([]);
+  const [loadingPromptId, setLoadingPromptId] = useState<string | null>(null);
+  const [v2Enabled, setV2Enabled] = useState(enableV2MemoryByDefault);
+  const [patternAlert, setPatternAlert] = useState<PatternAlert | null>(null);
+  const [dismissedAlertId, setDismissedAlertId] = useState<string | null>(null);
+  const [memoryGroups, setMemoryGroups] = useState<
+    ReturnType<LocalStorageLearnerMemory["getGroupedSummary"]>
+  >([]);
+
+  const v2MemoryRef = useRef<LocalStorageLearnerMemory | null>(null);
+  const activeMemory: LearnerMemoryPort =
+    learnerMemory ??
+    (v2Enabled
+      ? (v2MemoryRef.current ??= new LocalStorageLearnerMemory())
+      : defaultLearnerMemory);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const followUpAbortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const activeQuestion = questions[activeIndex];
+  const lockedRecord = lockedQuestions[activeQuestion.id] ?? null;
+  const isQuestionLocked = lockedRecord !== null;
+  const attemptNumber = attemptsByQuestion[activeQuestion.id] ?? 0;
+  const masteryLevel = masteryByQuestion[activeQuestion.id] ?? "not_started";
+
+  function cancelPendingRequest() {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    if (followUpAbortRef.current) {
+      followUpAbortRef.current.abort();
+      followUpAbortRef.current = null;
+    }
+    setLoadingPromptId(null);
+  }
+
+  useEffect(() => {
+    return () => cancelPendingRequest();
+  }, []);
+
+  // Load any recurring V2 pattern alert and grouped summary when enabled.
+  useEffect(() => {
+    let active = true;
+    if (!v2Enabled && !learnerMemory) {
+      setPatternAlert(null);
+      setMemoryGroups([]);
+      return;
+    }
+    if (v2MemoryRef.current) {
+      setMemoryGroups(v2MemoryRef.current.getGroupedSummary());
+    }
+    activeMemory
+      .getPatternAlert(activeQuestion.topic)
+      .then((alert) => {
+        if (active) setPatternAlert(alert);
+      })
+      .catch(() => {
+        if (active) setPatternAlert(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeQuestion.topic, v2Enabled, learnerMemory, activeMemory]);
+
+  function resetQuestionState() {
+    cancelPendingRequest();
+    setAnswer("");
+    setUiState("idle");
+    setValidationMessage(null);
+    setDiagnostic(null);
+    setFallback(null);
+    setFollowUpItems([]);
+  }
+
+  function handleSelectQuestion(index: number) {
+    if (index === activeIndex) return;
+    cancelPendingRequest();
+
+    // Lock the current question if the learner already submitted an answer on it.
+    if (
+      !lockedQuestions[activeQuestion.id] &&
+      (uiState === "correct" ||
+        uiState === "diagnostic_ready" ||
+        uiState === "follow_up_loading" ||
+        uiState === "fallback_active")
+    ) {
+      setLockedQuestions((prev) => ({
+        ...prev,
+        [activeQuestion.id]: {
+          answer: answer.trim(),
+          outcome: uiState === "correct" ? "correct" : "incorrect",
+          diagnostic,
+          followUpItems,
+        },
+      }));
+    }
+
+    const targetQuestion = questions[index];
+    const targetLocked = lockedQuestions[targetQuestion.id];
+
+    setActiveIndex(index);
+    setValidationMessage(null);
+    setHintsOpen(false);
+    setFallback(null);
+
+    if (targetLocked) {
+      setAnswer(targetLocked.answer);
+      setDiagnostic(targetLocked.diagnostic);
+      setFollowUpItems(targetLocked.followUpItems);
+      setUiState(
+        targetLocked.outcome === "correct" ? "correct" : "diagnostic_ready"
+      );
+    } else {
+      setAnswer("");
+      setDiagnostic(null);
+      setFollowUpItems([]);
+      setUiState("idle");
+    }
+  }
+
+  function handleTryAgain() {
+    if (isQuestionLocked) return;
+    resetQuestionState();
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }
+
+  async function handleCheck() {
+    if (
+      isQuestionLocked ||
+      uiState === "evaluating" ||
+      uiState === "diagnosing" ||
+      uiState === "correct"
+    ) {
+      return;
+    }
+
+    setValidationMessage(null);
+    setUiState("evaluating");
+
+    const evaluation = evaluateAnswer(activeQuestion, answer);
+
+    if (evaluation.isEmpty) {
+      setUiState("idle");
+      setValidationMessage(
+        activeQuestion.type === "mcq"
+          ? "Please select an option before checking your answer."
+          : "Please enter an answer before checking."
+      );
+      return;
+    }
+
+    const nextAttempt = attemptNumber + 1;
+    setAttemptsByQuestion((prev) => ({
+      ...prev,
+      [activeQuestion.id]: nextAttempt,
+    }));
+
+    if (evaluation.isCorrect) {
+      cancelPendingRequest();
+      setDiagnostic(null);
+      setFallback(null);
+      setMasteryByQuestion((prev) => ({
+        ...prev,
+        [activeQuestion.id]: nextAttempt === 1 ? "proficient" : "familiar",
+      }));
+      setUiState("correct");
+      return;
+    }
+
+    // Incorrect: update in-session mastery to "attempted" and trigger diagnostic.
+    setMasteryByQuestion((prev) => ({
+      ...prev,
+      [activeQuestion.id]: "attempted",
+    }));
+    setDiagnostic(null);
+    setFallback(null);
+    setFollowUpItems([]);
+    setUiState("diagnosing");
+
+    cancelPendingRequest();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const result = await requestDiagnosis(
+      {
+        questionId: activeQuestion.id,
+        question: activeQuestion,
+        submittedAnswer: answer.trim(),
+        attemptNumber: nextAttempt,
+        simulationMode,
+      },
+      controller.signal
+    );
+
+    // Ignore stale responses if the user switched questions or clicked Try Again.
+    if (controller.signal.aborted && abortRef.current !== controller) {
+      return;
+    }
+
+    if (result.status === "ok") {
+      setDiagnostic(result);
+      setAiAssistedQuestionIds((prev) => ({
+        ...prev,
+        [activeQuestion.id]: true,
+      }));
+      setUiState("diagnostic_ready");
+
+      // Optional V2 seam: record misconception and check for recurring pattern.
+      if (v2Enabled || learnerMemory) {
+        await activeMemory.recordMisconception({
+          learnerId: "local-session-learner",
+          questionId: activeQuestion.id,
+          topic: activeQuestion.topic,
+          misconceptionTag: result.misconceptionTitle,
+          timestamp: new Date().toISOString(),
+        });
+        const alert = await activeMemory.getPatternAlert(activeQuestion.topic);
+        setPatternAlert(alert);
+        if (v2MemoryRef.current) {
+          setMemoryGroups(v2MemoryRef.current.getGroupedSummary());
+        }
+        if (alert && alert.id !== dismissedAlertId) {
+          setDismissedAlertId(null);
+        }
+      }
+    } else {
+      setFallback(result);
+      setHintsOpen(true);
+      setUiState("fallback_active");
+    }
+  }
+
+  async function handleSelectFollowUp(prompt: FollowUpPrompt) {
+    if (!diagnostic || loadingPromptId !== null) return;
+    if (followUpItems.some((item) => item.promptId === prompt.id)) return;
+
+    const controller = new AbortController();
+    followUpAbortRef.current = controller;
+    setLoadingPromptId(prompt.id);
+    setUiState("follow_up_loading");
+
+    const result = await requestFollowUp(
+      {
+        question: activeQuestion,
+        submittedAnswer: answer.trim(),
+        attemptNumber: Math.max(attemptNumber, 1),
+        previousDiagnosis: {
+          misconceptionTitle: diagnostic.misconceptionTitle,
+          explanation: diagnostic.explanation,
+        },
+        prompt,
+        simulationMode,
+      },
+      controller.signal
+    );
+
+    if (controller.signal.aborted && followUpAbortRef.current !== controller) {
+      return;
+    }
+
+    followUpAbortRef.current = null;
+    setLoadingPromptId(null);
+
+    if (result.status === "ok") {
+      setAiAssistedQuestionIds((prev) => ({
+        ...prev,
+        [activeQuestion.id]: true,
+      }));
+      setFollowUpItems((prev) => [
+        ...prev,
+        { promptId: prompt.id, promptLabel: prompt.label, response: result },
+      ]);
+    } else {
+      // Keep the existing diagnostic card visible and show inline follow-up fallback (EC-22).
+      setFollowUpItems((prev) => [
+        ...prev,
+        { promptId: prompt.id, promptLabel: prompt.label, fallback: result },
+      ]);
+    }
+    setUiState("diagnostic_ready");
+  }
+
+  const cardStatus: QuestionFeedbackState =
+    uiState === "evaluating"
+      ? "evaluating"
+      : uiState === "correct"
+        ? "correct"
+        : uiState === "diagnosing"
+          ? "diagnosing"
+          : uiState === "diagnostic_ready" ||
+              uiState === "follow_up_loading" ||
+              uiState === "fallback_active"
+            ? "incorrect"
+            : "idle";
+
+  const hasNextQuestion = activeIndex < questions.length - 1;
+  const allSolved = questions.every((q) => {
+    const level = masteryByQuestion[q.id];
+    return level === "proficient" || level === "familiar";
+  });
+  const questionsSolvedWithAi = questions.filter((q) => {
+    const level = masteryByQuestion[q.id];
+    const isSolved = level === "proficient" || level === "familiar";
+    return isSolved && Boolean(aiAssistedQuestionIds[q.id]);
+  }).length;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-brand-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Skip to practice question
+      </a>
+
+      {/* Dark navy top navigation header matching Khan Academy */}
+      <header className="bg-[#0b2149] text-white border-b border-white/10">
+        <div className="w-full px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-label={sidebarOpen ? "Hide lesson sidebar" : "Show lesson sidebar"}
+              className="lg:hidden inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/85 hover:bg-white/10 transition-colors"
+            >
+              <PanelLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="hidden sm:inline-block text-xs font-semibold text-white/75 tracking-wide">
+              Practice
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-accent text-[#0b2149]">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-bold text-sm sm:text-base text-white truncate">
+              AI Diagnostic Answer Explainer
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setReviewerOpen((open) => !open)}
+                aria-expanded={reviewerOpen}
+                aria-label="Reviewer tools"
+                title="Reviewer tools"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <Wrench className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              {reviewerOpen ? (
+                <div
+                  role="dialog"
+                  aria-label="Reviewer controls"
+                  className="absolute right-0 top-10 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-surface-border bg-surface-card p-4 text-ink-primary shadow-lg space-y-3"
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    Reviewer Tools (Hidden from learners)
+                  </p>
+                  <SimulationToggle
+                    value={simulationMode}
+                    onChange={setSimulationMode}
+                  />
+                  <label className="flex items-center gap-2 rounded-lg border border-surface-border bg-surface-subtle/70 px-3 py-2 text-xs font-medium text-ink-secondary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={v2Enabled}
+                      onChange={(e) => {
+                        setV2Enabled(e.target.checked);
+                        if (!e.target.checked) setPatternAlert(null);
+                      }}
+                      className="h-3.5 w-3.5 accent-indigo-600"
+                    />
+                    <span>V2 Pattern Alerts</span>
+                  </label>
+                </div>
+              ) : null}
+            </div>
+
+            <a
+              href={LEARNER_HOME_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs sm:text-sm font-medium text-white/90 hover:text-white hover:bg-white/10 whitespace-nowrap transition-colors"
+            >
+              Learner Home
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      {/* Full-bleed layout: flush left sidebar + open white question canvas + right-side feedback */}
+      <div className="flex-1 w-full flex flex-col lg:flex-row bg-white pb-20">
+        <LessonSidebar
+          questions={questions}
+          activeIndex={activeIndex}
+          masteryByQuestion={masteryByQuestion}
+          isOpen={sidebarOpen}
+          onToggleOpen={() => setSidebarOpen((open) => !open)}
+          onSelectQuestion={handleSelectQuestion}
+          patternCount={memoryGroups.length}
+          summaryOpen={summaryOpen}
+          onToggleSummary={() => setSummaryOpen((open) => !open)}
+        />
+
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 min-w-0 flex flex-col xl:flex-row items-stretch bg-white focus:outline-none"
+        >
+          {/* Open white question canvas */}
+          <div className="flex-1 min-w-0 px-5 sm:px-10 lg:px-12 py-7 sm:py-10 flex justify-center">
+            <div className="w-full max-w-2xl space-y-5">
+              <QuestionCard
+                question={activeQuestion}
+                answer={answer}
+                onAnswerChange={(value) => {
+                  if (isQuestionLocked) return;
+                  setAnswer(value);
+                  if (validationMessage) setValidationMessage(null);
+                }}
+                onSubmit={handleCheck}
+                status={cardStatus}
+                masteryLevel={masteryLevel}
+                attemptNumber={attemptNumber}
+                validationMessage={validationMessage}
+                isPermanentlyLocked={isQuestionLocked}
+                inputRef={inputRef}
+              />
+
+              {/* Next question / End-of-exercise Summary CTA when correct */}
+              {uiState === "correct" && (hasNextQuestion || allSolved) ? (
+                <div className="flex flex-wrap justify-end gap-2 pt-2">
+                  {allSolved ? (
+                    <button
+                      type="button"
+                      onClick={() => setSummaryOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      View AI Feedback Summary
+                    </button>
+                  ) : null}
+                  {hasNextQuestion ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectQuestion(activeIndex + 1)}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
+                    >
+                      Next Question
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Right-side feedback / AI Diagnostic / Hints / Complete Summary column */}
+          {(uiState === "diagnosing" ||
+            ((uiState === "diagnostic_ready" ||
+              uiState === "follow_up_loading") &&
+              diagnostic) ||
+            (uiState === "fallback_active" && fallback) ||
+            hintsOpen ||
+            summaryOpen) ? (
+            <aside
+              aria-label="Feedback and diagnostic guidance"
+              className="w-full xl:w-[400px] 2xl:w-[430px] shrink-0 border-t xl:border-t-0 xl:border-l border-[#d6d8da] bg-[#fafbfc] px-5 py-6 space-y-4"
+            >
+              {/* Complete AI Feedback Summary */}
+              {summaryOpen ? (
+                <FeedbackSummaryPanel
+                  questions={questions}
+                  masteryByQuestion={masteryByQuestion}
+                  groups={memoryGroups}
+                  questionsSolvedWithAi={questionsSolvedWithAi}
+                  onClose={() => setSummaryOpen(false)}
+                  onResetMemory={() => {
+                    v2MemoryRef.current?.clear();
+                    setMemoryGroups([]);
+                    setPatternAlert(null);
+                    setDismissedAlertId(null);
+                  }}
+                />
+              ) : null}
+
+              {/* Phase 5 diagnostic loading, card, follow-ups & fallback UX */}
+              {uiState === "diagnosing" ? <DiagnosticSkeleton /> : null}
+
+              {(uiState === "diagnostic_ready" ||
+                uiState === "follow_up_loading") &&
+              diagnostic ? (
+                <DiagnosticCard
+                  diagnostic={diagnostic}
+                  followUpItems={followUpItems}
+                  loadingPromptId={loadingPromptId}
+                  hasHints={activeQuestion.hints.length > 0}
+                  videoUrl={activeQuestion.videoUrl}
+                  onSelectFollowUp={handleSelectFollowUp}
+                  onOpenHints={() => setHintsOpen(true)}
+                />
+              ) : null}
+
+              {uiState === "fallback_active" && fallback ? (
+                <DiagnosticFallback
+                  fallback={fallback}
+                  hasHints={activeQuestion.hints.length > 0}
+                  videoUrl={activeQuestion.videoUrl}
+                  onOpenHints={() => setHintsOpen(true)}
+                  onTryAgain={handleTryAgain}
+                />
+              ) : null}
+
+              {/* Existing Hints & Video Resources (independent of AI) */}
+              <ResourcePanel
+                key={activeQuestion.id}
+                hints={activeQuestion.hints}
+                videoUrl={activeQuestion.videoUrl}
+                videoTitle={activeQuestion.videoTitle}
+                isOpen={hintsOpen}
+                highlighted={uiState === "fallback_active"}
+                onClose={() => setHintsOpen(false)}
+              />
+            </aside>
+          ) : null}
+        </main>
+      </div>
+
+      {/* Crisp full-width sticky bottom bar matching Khan Academy exercise footer */}
+      <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-[#d6d8da] bg-white">
+        <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-end gap-4 sm:gap-6">
+          {/* Progress dots */}
+          <div className="hidden sm:flex items-center gap-2.5 text-sm font-semibold text-[#21242c]">
+            <span>Do {questions.length} problems</span>
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {questions.map((q, index) => {
+                const qMastery = masteryByQuestion[q.id] ?? "not_started";
+                const isSolved =
+                  qMastery === "proficient" || qMastery === "familiar";
+                const isCurrent = index === activeIndex;
+                return (
+                  <span
+                    key={q.id}
+                    className={`h-2.5 w-2.5 rounded-full border transition-colors ${
+                      isSolved
+                        ? "border-teal-600 bg-teal-500"
+                        : isCurrent
+                          ? "border-brand-primary bg-brand-primary/30"
+                          : "border-slate-300 bg-white"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <ActionBar
+            canCheck={!isQuestionLocked && answer.trim().length > 0}
+            isBusy={uiState === "evaluating" || uiState === "diagnosing"}
+            isCorrect={uiState === "correct" || isQuestionLocked}
+            showTryAgain={
+              !isQuestionLocked &&
+              (uiState === "diagnostic_ready" ||
+                uiState === "fallback_active" ||
+                uiState === "follow_up_loading")
+            }
+            hasHints={activeQuestion.hints.length > 0}
+            hasVideo={Boolean(activeQuestion.videoUrl)}
+            hintsOpen={hintsOpen}
+            onCheck={handleCheck}
+            onTryAgain={handleTryAgain}
+            onToggleHints={() => setHintsOpen((open) => !open)}
+            videoUrl={activeQuestion.videoUrl}
+          />
+        </div>
+      </footer>
+    </div>
+  );
+}

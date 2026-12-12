@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Khan Academy-inspired calm neutral & high-contrast palette */
+  --color-brand-primary: #1865f2;
+  --color-brand-primary-hover: #1152cc;
+  --color-brand-primary-soft: #eef4ff;
+  --color-brand-accent: #14bf96;
+
+  --color-surface-page: #f7f8fa;
+  --color-surface-card: #ffffff;
+  --color-surface-subtle: #f1f3f6;
+  --color-surface-border: #d6d8da;
+
+  --color-ink-primary: #21242c;
+  --color-ink-secondary: #4c5260;
+  --color-ink-muted: #6c7280;
+
+  /* Semantic state tokens: correct, incorrect, AI diagnostic, fallback */
+  --color-status-correct: #0f766e;
+  --color-status-correct-bg: #ecfdf5;
+  --color-status-correct-border: #6ee7b7;
+
+  --color-status-incorrect: #b45309;
+  --color-status-incorrect-bg: #fff7ed;
+  --color-status-incorrect-border: #fdba74;
+
+  --color-status-diagnostic: #1d4ed8;
+  --color-status-diagnostic-bg: #eff6ff;
+  --color-status-diagnostic-border: #93c5fd;
+
+  --color-status-fallback: #475569;
+  --color-status-fallback-bg: #f8fafc;
+  --color-status-fallback-border: #cbd5e1;
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--color-surface-page);
+  color: var(--color-ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}

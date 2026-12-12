@@ -1,0 +1,184 @@
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { PracticeShell } from "@/components/practice/PracticeShell";
+import { SAMPLE_QUESTIONS } from "@/data/sampleQuestions";
+import { StructuredDiagnosticProvider } from "@/lib/diagnostic/providers/structuredProvider";
+import type {
+  DiagnosticRequest,
+  FollowUpRequest,
+} from "@/lib/diagnostic/types";
+
+const structuredProvider = new StructuredDiagnosticProvider();
+
+function mockFetchWithStructuredProvider() {
+  const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.toString();
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+
+    if (body.simulationMode === "simulate_error") {
+      return new Response(JSON.stringify({ error: "Simulated error" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (body.simulationMode === "simulate_invalid") {
+      return new Response(JSON.stringify({ broken: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (body.simulationMode === "simulate_timeout") {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    }
+
+    if (url.endsWith("/api/diagnose")) {
+      const res = await structuredProvider.diagnose(body as DiagnosticRequest);
+      return new Response(JSON.stringify(res), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (url.endsWith("/api/follow-up")) {
+      const res = await structuredProvider.followUp(body as FollowUpRequest);
+      return new Response(JSON.stringify(res), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response("Not found", { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchSpy);
+  return fetchSpy;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Phase 7 — PracticeShell Integration Tests", () => {
+  it("shows success feedback and does NOT render DiagnosticCard on correct answer (60°)", async () => {
+    const fetchMock = mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: "60°" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(
+      await screen.findByText(/great work! your answer is correct/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: /ai diagnostic guidance/i })
+    ).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("renders DiagnosticCard with follow-up chips on Q1 wrong answer (90°) and appends visual follow-up reply", async () => {
+    mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: "90°" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    const card = await screen.findByRole("region", {
+      name: /ai diagnostic guidance/i,
+    });
+    expect(card).toBeInTheDocument();
+    expect(card.textContent).toContain("360°");
+    expect(
+      screen.getByText(/incorrect division of 360°/i)
+    ).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/\b60°?\b/);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /picture of the radii/i })
+    );
+
+    expect(await screen.findByText(/you asked:/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("img", {
+        name: /regular hexagon abcdef inscribed in a circle/i,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("diagnoses Q2 MCQ option A without revealing C", async () => {
+    mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /question 2/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /ab < cd/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(
+      await screen.findByText(/reversed angle-to-chord relationship/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/reverses the relationship/i)).toBeInTheDocument();
+  });
+
+  it.each(["simulate_error", "simulate_invalid"])(
+    "falls back cleanly to Hint and Watch Video on %s",
+    async (modeValue) => {
+      mockFetchWithStructuredProvider();
+
+      render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+      fireEvent.click(screen.getByRole("button", { name: /reviewer tools/i }));
+      fireEvent.change(screen.getByLabelText(/test ai failure/i), {
+        target: { value: modeValue },
+      });
+      fireEvent.change(screen.getByLabelText(/your answer/i), {
+        target: { value: "90°" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+      expect(
+        await screen.findByText(/ai explanation temporarily unavailable/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /view hint/i })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/helpful hints & video/i)
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("falls back cleanly within ~3s on simulate_timeout", async () => {
+    mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /reviewer tools/i }));
+    fireEvent.change(screen.getByLabelText(/test ai failure/i), {
+      target: { value: "simulate_timeout" },
+    });
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: "90°" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    await waitFor(
+      () => {
+        expect(
+          screen.getByText(/ai explanation temporarily unavailable/i)
+        ).toBeInTheDocument();
+      },
+      { timeout: 4500 }
+    );
+  });
+});
