@@ -89,9 +89,6 @@ export function PracticeShell({
   const [hintsOpen, setHintsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [targetedQuestionIds, setTargetedQuestionIds] = useState<
-    string[] | null
-  >(null);
   const [aiAssistedQuestionIds, setAiAssistedQuestionIds] = useState<
     Record<string, true>
   >({});
@@ -121,11 +118,7 @@ export function PracticeShell({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const hydratedRef = useRef(false);
 
-  const visibleQuestions =
-    targetedQuestionIds && targetedQuestionIds.length > 0
-      ? questions.filter((q) => targetedQuestionIds.includes(q.id))
-      : questions;
-  const activeQuestion = visibleQuestions[activeIndex] ?? questions[0];
+  const activeQuestion = questions[activeIndex] ?? questions[0];
   const lockedRecord = lockedQuestions[activeQuestion.id] ?? null;
   const isQuestionLocked = lockedRecord !== null;
   const attemptNumber = attemptsByQuestion[activeQuestion.id] ?? 0;
@@ -282,7 +275,6 @@ export function PracticeShell({
     setDismissedAlertId(null);
     setHintsOpen(false);
     setSummaryOpen(false);
-    setTargetedQuestionIds(null);
     setViewMode(initialViewMode);
     requestAnimationFrame(() => {
       inputRef.current?.focus();
@@ -322,7 +314,7 @@ export function PracticeShell({
       }));
     }
 
-    const targetQuestion = visibleQuestions[index];
+    const targetQuestion = questions[index];
     if (!targetQuestion) return;
     const targetLocked = lockedQuestions[targetQuestion.id];
 
@@ -530,53 +522,7 @@ export function PracticeShell({
             ? "incorrect"
             : "idle";
 
-  function handleStartTargetedPractice(targetIds: string[]) {
-    const validIds = questions
-      .filter((q) => targetIds.includes(q.id))
-      .map((q) => q.id);
-    if (validIds.length === 0) return;
-
-    cancelPendingRequest();
-    setTargetedQuestionIds(validIds);
-    setActiveIndex(0);
-    setAnswer("");
-    setUiState("idle");
-    setValidationMessage(null);
-    setDiagnostic(null);
-    setFallback(null);
-    setFollowUpItems([]);
-    setHintsOpen(false);
-    setSummaryOpen(false);
-
-    // Unlock and clear attempt state for targeted questions so the learner
-    // can actively re-practice those weak concepts.
-    setLockedQuestions((prev) => {
-      const next = { ...prev };
-      for (const id of validIds) delete next[id];
-      return next;
-    });
-    setAttemptsByQuestion((prev) => {
-      const next = { ...prev };
-      for (const id of validIds) delete next[id];
-      return next;
-    });
-    setMasteryByQuestion((prev) => {
-      const next = { ...prev };
-      for (const id of validIds) delete next[id];
-      return next;
-    });
-    setAiAssistedQuestionIds((prev) => {
-      const next = { ...prev };
-      for (const id of validIds) delete next[id];
-      return next;
-    });
-
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-  }
-
-  const hasNextQuestion = activeIndex < visibleQuestions.length - 1;
+  const hasNextQuestion = activeIndex < questions.length - 1;
   const submittedCount = questions.filter(
     (q) => (attemptsByQuestion[q.id] ?? 0) > 0
   ).length;
@@ -662,7 +608,7 @@ export function PracticeShell({
         <>
           <div className="flex-1 w-full flex flex-col lg:flex-row bg-white pb-20">
             <LessonSidebar
-              questions={visibleQuestions}
+              questions={questions}
               activeIndex={activeIndex}
               masteryByQuestion={masteryByQuestion}
               isOpen={sidebarOpen}
@@ -678,18 +624,9 @@ export function PracticeShell({
               }}
               onStartOver={handleStartOver}
               onBackToOverview={
-                targetedQuestionIds
-                  ? () => {
-                      setTargetedQuestionIds(null);
-                      setActiveIndex(0);
-                      resetQuestionState();
-                    }
-                  : initialViewMode === "overview"
-                    ? () => setViewMode("overview")
-                    : undefined
-              }
-              backLabel={
-                targetedQuestionIds ? "Back to all questions" : "Back to lesson"
+                initialViewMode === "overview"
+                  ? () => setViewMode("overview")
+                  : undefined
               }
             />
 
@@ -768,7 +705,6 @@ export function PracticeShell({
                   groups={memoryGroups}
                   onClose={() => setSummaryOpen(false)}
                   onResetMemory={handleStartOver}
-                  onStartTargetedPractice={handleStartTargetedPractice}
                 />
               ) : null}
 
@@ -819,13 +755,9 @@ export function PracticeShell({
         <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-end gap-4 sm:gap-6">
           {/* Progress dots */}
           <div className="hidden sm:flex items-center gap-2.5 text-sm font-semibold text-[#21242c]">
-            <span>
-              {targetedQuestionIds
-                ? `Targeted practice (${visibleQuestions.length})`
-                : `Do ${visibleQuestions.length} problems`}
-            </span>
+            <span>Do {questions.length} problems</span>
             <div className="flex items-center gap-1.5" aria-hidden="true">
-              {visibleQuestions.map((q, index) => {
+              {questions.map((q, index) => {
                 const qMastery = masteryByQuestion[q.id] ?? "not_started";
                 const isSolved =
                   qMastery === "proficient" || qMastery === "familiar";

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { FeedbackSummaryPanel } from "@/components/diagnostic/FeedbackSummaryPanel";
 import type { Question } from "@/lib/diagnostic/types";
 import type { MisconceptionGroup } from "@/lib/memory/localStorageLearnerMemory";
@@ -40,6 +40,8 @@ const MULTI_SUBJECT_QUESTIONS: Question[] = [
     correctAnswer: "8",
     acceptedAnswers: ["8", "8 m/s"],
     hints: [],
+    videoUrl: "https://www.khanacademy.org/science/physics/one-dimensional-motion",
+    videoTitle: "Watch: Average Speed",
   },
   {
     id: "phys-speed-2",
@@ -101,8 +103,7 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
     expect(report.strengths.items).toHaveLength(3);
     expect(report.conceptsToStrengthen.items).toHaveLength(0);
     expect(report.misconceptions.items).toHaveLength(0);
-    expect(report.recommendation.actionLabel).toBeNull();
-    expect(report.recommendation.targetedQuestionIds).toEqual([]);
+    expect(report.recommendation.recommendedVideo).toBeNull();
   });
 
   it("2. Mixture of independently and AI-assisted questions reconciles without double-counting", () => {
@@ -148,10 +149,11 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
     // Single observation must NOT be labeled a recurring pattern
     expect(report.misconceptions.items[0].isRecurringPattern).toBe(false);
     expect(report.misconceptions.items[0].certainty).toBe("possible");
-    expect(report.recommendation.targetedQuestionIds).toEqual([
-      "phys-speed-1",
-      "hist-const-1",
-    ]);
+    expect(report.recommendation.recommendedVideo).toEqual({
+      url: "https://www.khanacademy.org/science/physics/one-dimensional-motion",
+      title: "Watch: Average Speed",
+      concept: "Average speed calculation",
+    });
   });
 
   it("3. Multiple mistakes linked to the same misconception group cleanly as a confirmed recurring pattern", () => {
@@ -248,7 +250,9 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
       "Average speed calculation"
     );
     expect(report.conceptsToStrengthen.items[0].hasUnsolved).toBe(true);
-    expect(report.recommendation.actionLabel).toBe("Start Targeted Practice");
+    expect(report.recommendation.recommendedVideo?.concept).toBe(
+      "Average speed calculation"
+    );
   });
 
   it("5. No mistakes leaves weak concepts and misconceptions cleanly empty", () => {
@@ -319,9 +323,7 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
 });
 
 describe("FeedbackSummaryPanel UI integration", () => {
-  it("renders all 5 sections and triggers Start Targeted Practice with exact gap IDs", () => {
-    const onStartTargeted = vi.fn();
-
+  it("renders all 5 sections and links directly to the weak concept video", () => {
     render(
       <FeedbackSummaryPanel
         questions={MULTI_SUBJECT_QUESTIONS}
@@ -352,7 +354,6 @@ describe("FeedbackSummaryPanel UI integration", () => {
         ]}
         onClose={vi.fn()}
         onResetMemory={vi.fn()}
-        onStartTargetedPractice={onStartTargeted}
       />
     );
 
@@ -364,9 +365,15 @@ describe("FeedbackSummaryPanel UI integration", () => {
     expect(screen.getByText("Possible interpretation")).toBeInTheDocument();
     expect(screen.getByText("One-time observation")).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /start targeted practice/i })
+    const videoLink = screen.getByRole("link", {
+      name: /watch video: average speed calculation/i,
+    });
+    expect(videoLink).toHaveAttribute(
+      "href",
+      "https://www.khanacademy.org/science/physics/one-dimensional-motion"
     );
-    expect(onStartTargeted).toHaveBeenCalledWith(["phys-speed-1"]);
+    expect(
+      screen.queryByRole("button", { name: /start targeted practice/i })
+    ).not.toBeInTheDocument();
   });
 });

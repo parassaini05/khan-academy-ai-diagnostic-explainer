@@ -57,6 +57,12 @@ export interface IdentifiedMisconception {
   evidenceNote: string;
 }
 
+export interface RecommendedVideo {
+  url: string;
+  title: string;
+  concept: string;
+}
+
 export interface FeedbackSummaryReport {
   performance: PerformanceBreakdown;
   strengths: {
@@ -74,9 +80,7 @@ export interface FeedbackSummaryReport {
   };
   recommendation: {
     nextStep: string;
-    targetedQuestionIds: string[];
-    targetedConcepts: string[];
-    actionLabel: string | null;
+    recommendedVideo: RecommendedVideo | null;
   };
 }
 
@@ -306,32 +310,37 @@ export function buildFeedbackSummary(
       ? "Only one error was observed so far — this is treated as a single observation rather than an established pattern."
       : null;
 
-  // 5. Recommended Next Step + Targeted Practice queue
-  const targetedQuestionIds = questions
-    .filter((q) => gapQuestionIdSet.has(q.id))
-    .map((q) => q.id);
-  const targetedConcepts = weakItems.map((item) => item.concept);
+  // 5. Recommended Next Step + Concept Video link (from actual weak Question record)
+  const topWeak = weakItems[0];
+  let recommendedVideo: RecommendedVideo | null = null;
+  if (topWeak) {
+    const matchedQuestion = questions.find(
+      (q) => topWeak.affectedQuestionIds.includes(q.id) && Boolean(q.videoUrl)
+    );
+    if (matchedQuestion?.videoUrl) {
+      recommendedVideo = {
+        url: matchedQuestion.videoUrl,
+        title:
+          matchedQuestion.videoTitle ?? `Watch video on ${topWeak.concept}`,
+        concept: topWeak.concept,
+      };
+    }
+  }
 
   let nextStep: string;
-  let actionLabel: string | null = null;
 
   if (attemptedCount === 0) {
     nextStep =
       "Begin with the first question to gather performance evidence and personalised feedback.";
-    actionLabel = null;
-  } else if (weakItems.length > 0) {
-    const topWeak = weakItems[0];
-    nextStep = topWeak.hasUnsolved
-      ? `Review the concept explanation for "${topWeak.concept}" and practise the ${formatQuestionCount(targetedQuestionIds.length)} where errors occurred.`
-      : `Practise "${topWeak.concept}" independently without hints to confirm retention across ${formatQuestionCount(targetedQuestionIds.length)}.`;
-    actionLabel = "Start Targeted Practice";
+  } else if (topWeak) {
+    nextStep = recommendedVideo
+      ? `Review "${topWeak.concept}" by watching the concept video below before attempting similar problems.`
+      : `Review the concept explanation for "${topWeak.concept}" before attempting similar problems.`;
   } else if (!isSessionComplete) {
     nextStep = `Continue practising the remaining ${formatQuestionCount(notAttemptedCount)} to complete this session.`;
-    actionLabel = null;
   } else {
     nextStep =
       "All attempted questions were solved cleanly without errors. Try another topic or a mixed-skill check later to confirm long-term retention.";
-    actionLabel = null;
   }
 
   return {
@@ -363,9 +372,7 @@ export function buildFeedbackSummary(
     },
     recommendation: {
       nextStep,
-      targetedQuestionIds,
-      targetedConcepts,
-      actionLabel,
+      recommendedVideo,
     },
   };
 }

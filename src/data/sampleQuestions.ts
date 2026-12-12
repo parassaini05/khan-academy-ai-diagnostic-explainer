@@ -39,8 +39,8 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
-    videoTitle: "Watch: Circles & Central Angles (Khan Academy)",
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
   },
   {
     id: "q2-chord-central-angle-mcq",
@@ -90,8 +90,9 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
-    videoTitle: "Watch: Chords & Equal Angles (Khan Academy)",
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-when-two-chords-subtend-equal-angles-at-the-centre-the-chords-are-equal",
+    videoTitle:
+      "Watch: Proof: When chords subtend equal angles at the centre",
   },
   {
     id: "q3-equal-chords-angles-mcq",
@@ -141,8 +142,8 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
-    videoTitle: "Watch: Equal Chords & Central Angles (Khan Academy)",
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
   },
   {
     id: "q4-octagon-central-angle",
@@ -177,8 +178,8 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
-    videoTitle: "Watch: Circles & Central Angles (Khan Academy)",
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
   },
   {
     id: "q5-chord-equal-radius-angle",
@@ -213,7 +214,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
-    videoTitle: "Watch: Angles Subtended by a Chord at the Centre (Khan Academy)",
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
   },
 ];

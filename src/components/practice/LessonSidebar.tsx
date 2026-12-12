@@ -27,7 +27,6 @@ interface LessonSidebarProps {
   onToggleSummary?: () => void;
   onStartOver?: () => void;
   onBackToOverview?: () => void;
-  backLabel?: string;
 }
 
 const MASTERY_SHORT_LABEL: Record<MasteryLevel, string> = {
@@ -60,7 +59,6 @@ export function LessonSidebar({
   onToggleSummary,
   onStartOver,
   onBackToOverview,
-  backLabel = "Back to lesson",
 }: LessonSidebarProps) {
   const activeQuestion = questions[activeIndex];
   const courseTitle =
@@ -128,7 +126,7 @@ export function LessonSidebar({
           className="w-full flex items-center gap-2 border-b border-[#e5e7eb] px-4 py-2.5 text-left text-xs font-semibold text-brand-primary hover:bg-slate-50 transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{backLabel}</span>
+          <span>Back to lesson</span>
         </button>
       ) : null}
 

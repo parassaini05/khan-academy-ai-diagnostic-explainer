@@ -2,14 +2,14 @@
 
 import {
   AlertCircle,
-  ArrowRight,
+  ArrowUpRight,
   Award,
   BookOpen,
   CheckCircle2,
   Compass,
+  PlayCircle,
   RotateCcw,
   Sparkles,
-  Target,
   X,
 } from "lucide-react";
 import type { MasteryLevel, Question } from "@/lib/diagnostic/types";
@@ -24,7 +24,6 @@ interface FeedbackSummaryPanelProps {
   groups: MisconceptionGroup[];
   onClose: () => void;
   onResetMemory: () => void;
-  onStartTargetedPractice?: (questionIds: string[]) => void;
 }
 
 export function FeedbackSummaryPanel({
@@ -35,7 +34,6 @@ export function FeedbackSummaryPanel({
   groups,
   onClose,
   onResetMemory,
-  onStartTargetedPractice,
 }: FeedbackSummaryPanelProps) {
   const report = buildFeedbackSummary({
     questions,
@@ -266,20 +264,19 @@ export function FeedbackSummaryPanel({
           {recommendation.nextStep}
         </p>
 
-        {recommendation.actionLabel &&
-        recommendation.targetedQuestionIds.length > 0 &&
-        onStartTargetedPractice ? (
-          <button
-            type="button"
-            onClick={() =>
-              onStartTargetedPractice(recommendation.targetedQuestionIds)
-            }
+        {recommendation.recommendedVideo ? (
+          <a
+            href={recommendation.recommendedVideo.url}
+            target="_blank"
+            rel="noopener noreferrer"
             className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
           >
-            <Target className="h-4 w-4" aria-hidden="true" />
-            <span>{recommendation.actionLabel}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Watch Video: {recommendation.recommendedVideo.concept}
+            </span>
+            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </a>
         ) : null}
       </div>
     </section>
