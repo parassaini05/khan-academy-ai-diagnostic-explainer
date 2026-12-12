@@ -42,7 +42,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
     videoTitle: "Watch: Proof: Equal chords subtend equal angles",
     remediationVideoUrl:
-      "https://www.khanacademy.org/math/geometry-home/geometry-shapes/angles-with-polygons/v/sum-of-the-exterior-angles-of-convex-polygon",
+      "https://www.khanacademy.org/math/geometry-home/geometry-shapes/angles-with-polygons/v/sum-of-interior-angles-of-a-polygon",
     remediationVideoTitle: "Watch: 360° & Polygon Angles",
   },
   {
@@ -184,7 +184,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
     videoTitle: "Watch: Proof: Equal chords subtend equal angles",
     remediationVideoUrl:
-      "https://www.khanacademy.org/math/geometry-home/geometry-shapes/angles-with-polygons/v/sum-of-the-exterior-angles-of-convex-polygon",
+      "https://www.khanacademy.org/math/geometry-home/geometry-shapes/angles-with-polygons/v/sum-of-interior-angles-of-a-polygon",
     remediationVideoTitle: "Watch: 360° & Polygon Angles",
   },
   {
