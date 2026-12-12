@@ -209,7 +209,7 @@ export function FeedbackSummaryPanel({
                 className="flex items-center justify-between gap-2 rounded-md border border-surface-border bg-white px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-ink-primary truncate">
+                  <p className="font-medium text-ink-primary leading-snug">
                     {group.misconceptionTag}
                   </p>
                   <p className="text-[11px] text-ink-muted">{group.topic}</p>
