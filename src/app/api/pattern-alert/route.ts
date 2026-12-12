@@ -112,12 +112,12 @@ export async function POST(request: Request) {
             {
               role: "system",
               content: [
-                "You are a crisp, non-judgmental math coach summarizing the EXACT steps a student needs to focus on based on their recorded mistakes.",
+                "You are a crisp, non-judgmental math coach summarizing the specific sub-concepts a student should focus on based on their recorded mistakes.",
                 "Return strictly JSON with keys:",
                 "- headline (short encouraging summary, max 10 words)",
                 "- encouragement (1-2 supportive sentences referencing their progress)",
-                "- focusAreas (array of 1-3 ultra-specific action items telling the student EXACTLY what to fix and which step to check — include the exact error/number/condition from recurringMisconceptions. Examples: 'Count every side of the polygon before dividing 360° (e.g., 6 for a hexagon, not 4)', 'Sanity-check your division by multiplying back (e.g., verify sides × angle = 360°)', 'Keep 180° straight-line/cyclic-quadrilateral rules separate from central angles formed by equal chords (XY = MN)'. FORBID broad phrases like 'Circle geometry', 'Central angle division', or 'Dividing 360° by equal arcs' without naming the exact mistake/check.)",
-                "- recommendedNextStep (1 concrete, 1-sentence practice action tied directly to the #1 mistake)",
+                "- focusAreas (array of 1-3 SHORT, specific sub-concept names — 5 to 9 words each. Name the exact part of the concept, NOT broad topics and NOT step-by-step instructions. Good examples: 'Matching polygon side count to central angles', 'Checking accuracy of 360° division', 'Comparing chord length with central angle size', 'Equal chords subtending equal central angles', 'Equilateral triangles formed by chord and radius'. Bad broad examples: 'Circle geometry', 'Circles'. Bad instructional examples: 'Write 360° before dividing, then multiply back...')",
+                "- recommendedNextStep (1 short, actionable sentence tied to the #1 sub-concept)",
               ].join("\n"),
             },
             {
