@@ -61,6 +61,7 @@ function mockFetchWithStructuredProvider() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.clear();
 });
 
 describe("Phase 7 — PracticeShell Integration Tests", () => {

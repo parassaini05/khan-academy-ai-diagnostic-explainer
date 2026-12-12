@@ -33,6 +33,7 @@ import { LocalStorageLearnerMemory } from "@/lib/memory/localStorageLearnerMemor
 
 const LEARNER_HOME_URL =
   "https://www.khanacademy.org/profile/me/courses?learn=1";
+const SESSION_STORAGE_KEY = "ka-diagnostic-session-v1";
 
 export type PracticeUiState =
   | "idle"
@@ -109,6 +110,7 @@ export function PracticeShell({
   const abortRef = useRef<AbortController | null>(null);
   const followUpAbortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const hydratedRef = useRef(false);
 
   const activeQuestion = questions[activeIndex];
   const lockedRecord = lockedQuestions[activeQuestion.id] ?? null;
@@ -132,24 +134,118 @@ export function PracticeShell({
     return () => cancelPendingRequest();
   }, []);
 
-  // Start with a fresh, consistent in-session summary on every hard refresh
-  // so old mistakes never appear beside "Not started" questions.
+  // Restore full practice session + memory on refresh so answers, feedback,
+  // mastery dots, and AI Feedback Summary stay in sync until "Start over".
   useEffect(() => {
-    if (v2MemoryRef.current) {
-      v2MemoryRef.current.clear();
-    } else if (v2Enabled) {
-      const mem = new LocalStorageLearnerMemory();
-      v2MemoryRef.current = mem;
-      mem.clear();
+    try {
+      const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as {
+          activeIndex?: number;
+          answer?: string;
+          uiState?: PracticeUiState;
+          attemptsByQuestion?: Record<string, number>;
+          masteryByQuestion?: Record<string, MasteryLevel>;
+          lockedQuestions?: typeof lockedQuestions;
+          diagnostic?: DiagnosticResponse | null;
+          followUpItems?: FollowUpThreadItem[];
+          aiAssistedQuestionIds?: Record<string, true>;
+        };
+        if (
+          typeof saved.activeIndex === "number" &&
+          saved.activeIndex >= 0 &&
+          saved.activeIndex < questions.length
+        ) {
+          setActiveIndex(saved.activeIndex);
+        }
+        if (typeof saved.answer === "string") setAnswer(saved.answer);
+        if (
+          saved.uiState &&
+          saved.uiState !== "evaluating" &&
+          saved.uiState !== "diagnosing" &&
+          saved.uiState !== "follow_up_loading"
+        ) {
+          setUiState(saved.uiState);
+        }
+        if (saved.attemptsByQuestion) {
+          setAttemptsByQuestion(saved.attemptsByQuestion);
+        }
+        if (saved.masteryByQuestion) {
+          setMasteryByQuestion(saved.masteryByQuestion);
+        }
+        if (saved.lockedQuestions) {
+          setLockedQuestions(saved.lockedQuestions);
+        }
+        if (saved.diagnostic !== undefined) {
+          setDiagnostic(saved.diagnostic);
+        }
+        if (Array.isArray(saved.followUpItems)) {
+          setFollowUpItems(saved.followUpItems);
+        }
+        if (saved.aiAssistedQuestionIds) {
+          setAiAssistedQuestionIds(saved.aiAssistedQuestionIds);
+        }
+      }
+    } catch {
+      // Ignore corrupt or blocked storage cleanly.
     }
-    setMemoryGroups([]);
-    setPatternAlert(null);
-    setDismissedAlertId(null);
+
+    if (v2Enabled || learnerMemory) {
+      const mem = v2MemoryRef.current ?? new LocalStorageLearnerMemory();
+      v2MemoryRef.current = mem;
+      setMemoryGroups(mem.getGroupedSummary());
+    }
+
+    hydratedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Persist session changes to localStorage after initial hydration.
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    try {
+      const snapshot = {
+        activeIndex,
+        answer,
+        uiState:
+          uiState === "evaluating" ||
+          uiState === "diagnosing" ||
+          uiState === "follow_up_loading"
+            ? "idle"
+            : uiState,
+        attemptsByQuestion,
+        masteryByQuestion,
+        lockedQuestions,
+        diagnostic,
+        followUpItems,
+        aiAssistedQuestionIds,
+      };
+      window.localStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify(snapshot)
+      );
+    } catch {
+      // Ignore storage quota or privacy-mode errors cleanly.
+    }
+  }, [
+    activeIndex,
+    answer,
+    uiState,
+    attemptsByQuestion,
+    masteryByQuestion,
+    lockedQuestions,
+    diagnostic,
+    followUpItems,
+    aiAssistedQuestionIds,
+  ]);
+
   function handleStartOver() {
     cancelPendingRequest();
+    try {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
     v2MemoryRef.current?.clear();
     setActiveIndex(0);
     setAnswer("");
