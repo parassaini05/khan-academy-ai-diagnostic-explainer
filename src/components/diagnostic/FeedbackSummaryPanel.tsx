@@ -177,6 +177,23 @@ export function FeedbackSummaryPanel({
                 <p className="text-ink-secondary leading-relaxed">
                   {item.explanation}
                 </p>
+                {item.videoUrl ? (
+                  <a
+                    href={item.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-semibold text-brand-primary hover:underline"
+                  >
+                    <PlayCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {(item.videoTitle ?? `Watch video on ${item.concept}`).replace(
+                        /^Watch:\s*/i,
+                        ""
+                      )}
+                    </span>
+                    <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -264,19 +281,24 @@ export function FeedbackSummaryPanel({
           {recommendation.nextStep}
         </p>
 
-        {recommendation.recommendedVideo ? (
-          <a
-            href={recommendation.recommendedVideo.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
-          >
-            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Watch Video: {recommendation.recommendedVideo.concept}
-            </span>
-            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </a>
+        {recommendation.recommendedVideos.length > 0 ? (
+          <div className="space-y-2">
+            {recommendation.recommendedVideos.map((video) => (
+              <a
+                key={video.url}
+                href={video.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-between gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Watch Video: {video.concept}</span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
         ) : null}
       </div>
     </section>

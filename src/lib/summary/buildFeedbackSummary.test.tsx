@@ -103,7 +103,7 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
     expect(report.strengths.items).toHaveLength(3);
     expect(report.conceptsToStrengthen.items).toHaveLength(0);
     expect(report.misconceptions.items).toHaveLength(0);
-    expect(report.recommendation.recommendedVideo).toBeNull();
+    expect(report.recommendation.recommendedVideos).toEqual([]);
   });
 
   it("2. Mixture of independently and AI-assisted questions reconciles without double-counting", () => {
@@ -149,11 +149,13 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
     // Single observation must NOT be labeled a recurring pattern
     expect(report.misconceptions.items[0].isRecurringPattern).toBe(false);
     expect(report.misconceptions.items[0].certainty).toBe("possible");
-    expect(report.recommendation.recommendedVideo).toEqual({
-      url: "https://www.khanacademy.org/science/physics/one-dimensional-motion",
-      title: "Watch: Average Speed",
-      concept: "Average speed calculation",
-    });
+    expect(report.recommendation.recommendedVideos).toEqual([
+      {
+        url: "https://www.khanacademy.org/science/physics/one-dimensional-motion",
+        title: "Watch: Average Speed",
+        concept: "Average speed calculation",
+      },
+    ]);
   });
 
   it("3. Multiple mistakes linked to the same misconception group cleanly as a confirmed recurring pattern", () => {
@@ -250,7 +252,7 @@ describe("buildFeedbackSummary — all 7 required scenarios", () => {
       "Average speed calculation"
     );
     expect(report.conceptsToStrengthen.items[0].hasUnsolved).toBe(true);
-    expect(report.recommendation.recommendedVideo?.concept).toBe(
+    expect(report.recommendation.recommendedVideos[0]?.concept).toBe(
       "Average speed calculation"
     );
   });

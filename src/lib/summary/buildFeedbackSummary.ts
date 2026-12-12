@@ -44,6 +44,8 @@ export interface ConceptToStrengthen {
   wrongAttempts: number;
   affectedQuestionIds: string[];
   hasUnsolved: boolean;
+  videoUrl?: string;
+  videoTitle?: string;
 }
 
 export interface IdentifiedMisconception {
@@ -80,7 +82,7 @@ export interface FeedbackSummaryReport {
   };
   recommendation: {
     nextStep: string;
-    recommendedVideo: RecommendedVideo | null;
+    recommendedVideos: RecommendedVideo[];
   };
 }
 
@@ -253,11 +255,22 @@ export function buildFeedbackSummary(
       : null;
 
   // 3. Concepts to Strengthen (prioritized by unsolved status & observed mistakes)
-  const weakItems: ConceptToStrengthen[] = Array.from(weakenMap.values()).sort(
-    (a, b) =>
-      Number(b.hasUnsolved) - Number(a.hasUnsolved) ||
-      b.wrongAttempts - a.wrongAttempts
-  );
+  const weakItems: ConceptToStrengthen[] = Array.from(weakenMap.values())
+    .sort(
+      (a, b) =>
+        Number(b.hasUnsolved) - Number(a.hasUnsolved) ||
+        b.wrongAttempts - a.wrongAttempts
+    )
+    .map((item) => {
+      const matchedQuestion = questions.find(
+        (q) => item.affectedQuestionIds.includes(q.id) && Boolean(q.videoUrl)
+      );
+      return {
+        ...item,
+        videoUrl: matchedQuestion?.videoUrl,
+        videoTitle: matchedQuestion?.videoTitle,
+      };
+    });
 
   const weakEmptyReason =
     weakItems.length === 0
@@ -310,20 +323,19 @@ export function buildFeedbackSummary(
       ? "Only one error was observed so far — this is treated as a single observation rather than an established pattern."
       : null;
 
-  // 5. Recommended Next Step + Concept Video link (from actual weak Question record)
+  // 5. Recommended Next Step + Concept Video links (deduplicated per video URL across weak concepts)
   const topWeak = weakItems[0];
-  let recommendedVideo: RecommendedVideo | null = null;
-  if (topWeak) {
-    const matchedQuestion = questions.find(
-      (q) => topWeak.affectedQuestionIds.includes(q.id) && Boolean(q.videoUrl)
-    );
-    if (matchedQuestion?.videoUrl) {
-      recommendedVideo = {
-        url: matchedQuestion.videoUrl,
-        title:
-          matchedQuestion.videoTitle ?? `Watch video on ${topWeak.concept}`,
-        concept: topWeak.concept,
-      };
+  const recommendedVideos: RecommendedVideo[] = [];
+  const seenVideoUrls = new Set<string>();
+
+  for (const item of weakItems) {
+    if (item.videoUrl && !seenVideoUrls.has(item.videoUrl)) {
+      seenVideoUrls.add(item.videoUrl);
+      recommendedVideos.push({
+        url: item.videoUrl,
+        title: item.videoTitle ?? `Watch video on ${item.concept}`,
+        concept: item.concept,
+      });
     }
   }
 
@@ -333,9 +345,10 @@ export function buildFeedbackSummary(
     nextStep =
       "Begin with the first question to gather performance evidence and personalised feedback.";
   } else if (topWeak) {
-    nextStep = recommendedVideo
-      ? `Review "${topWeak.concept}" by watching the concept video below before attempting similar problems.`
-      : `Review the concept explanation for "${topWeak.concept}" before attempting similar problems.`;
+    nextStep =
+      recommendedVideos.length > 0
+        ? `Review ${weakItems.length === 1 ? `"${topWeak.concept}"` : "the highlighted concepts above"} by watching the matched concept ${recommendedVideos.length === 1 ? "video" : "videos"} below before attempting similar problems.`
+        : `Review the concept explanation for "${topWeak.concept}" before attempting similar problems.`;
   } else if (!isSessionComplete) {
     nextStep = `Continue practising the remaining ${formatQuestionCount(notAttemptedCount)} to complete this session.`;
   } else {
@@ -372,7 +385,7 @@ export function buildFeedbackSummary(
     },
     recommendation: {
       nextStep,
-      recommendedVideo,
+      recommendedVideos,
     },
   };
 }
