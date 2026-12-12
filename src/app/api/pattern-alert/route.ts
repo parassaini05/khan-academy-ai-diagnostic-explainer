@@ -95,7 +95,7 @@ export async function POST(request: Request) {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
+    const timer = setTimeout(() => controller.abort(), 5200);
 
     try {
       const res = await fetch(`${llmConfig.baseUrl}/chat/completions`, {
@@ -112,12 +112,12 @@ export async function POST(request: Request) {
             {
               role: "system",
               content: [
-                "You are a warm, non-judgmental learning coach summarizing a student's recurring misconception patterns.",
+                "You are a warm, non-judgmental math coach summarizing a student's specific mistakes from this practice session.",
                 "Return strictly JSON with keys:",
                 "- headline (short encouraging summary, max 10 words)",
                 "- encouragement (1-2 supportive sentences referencing their progress)",
-                "- focusAreas (array of 1-3 short strings naming the key concepts to revisit)",
-                "- recommendedNextStep (1 concrete, actionable next step)",
+                "- focusAreas (array of 1-3 SPECIFIC, concrete skills derived directly from the recorded misconceptions — e.g., 'Dividing 360° by the exact number of sides (6 for hexagon, 8 for octagon)', 'Linking a larger central angle to a longer chord in the same circle', 'Using SSS/equilateral triangles when a chord equals the radius'. NEVER output vague labels like 'Circle geometry', 'Circles', 'Geometry', 'Math basics', or 'Central angle division'.)",
+                "- recommendedNextStep (1 concrete, actionable practice step tied to the top specific focus area)",
               ].join("\n"),
             },
             {
