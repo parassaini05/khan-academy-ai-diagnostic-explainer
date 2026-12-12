@@ -552,11 +552,23 @@ export function PracticeShell({
           </div>
 
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-accent text-[#0b2149]">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="font-bold text-sm sm:text-base text-white truncate">
-              AI Diagnostic Answer Explainer
+            <svg
+              viewBox="0 0 32 32"
+              className="h-7 w-7 shrink-0"
+              aria-hidden="true"
+            >
+              <path
+                d="M16 1.5l12.12 7v15L16 30.5 3.88 23.5v-15L16 1.5z"
+                fill="#14bf96"
+              />
+              <circle cx="16" cy="10.2" r="2.7" fill="#ffffff" />
+              <path
+                d="M16 23.2c-4.7 0-7.7-3.4-7.7-8.2 3.3 0 6.1 1.7 7.7 4.7 1.6-3 4.4-4.7 7.7-4.7 0 4.8-3 8.2-7.7 8.2z"
+                fill="#ffffff"
+              />
+            </svg>
+            <span className="font-bold text-base sm:text-[18px] tracking-tight text-white whitespace-nowrap">
+              Khan Academy
             </span>
           </div>
 
