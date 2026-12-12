@@ -39,8 +39,11 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
+    remediationVideoUrl:
       "https://www.khanacademy.org/math/geometry-home/geometry-shapes/angles-with-polygons/v/sum-of-the-exterior-angles-of-convex-polygon",
-    videoTitle: "Watch: 360° & Polygon Angles",
+    remediationVideoTitle: "Watch: 360° & Polygon Angles",
   },
   {
     id: "q2-chord-central-angle-mcq",
@@ -178,8 +181,11 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
+    remediationVideoUrl:
       "https://www.khanacademy.org/math/geometry-home/geometry-shapes/angles-with-polygons/v/sum-of-the-exterior-angles-of-convex-polygon",
-    videoTitle: "Watch: 360° & Polygon Angles",
+    remediationVideoTitle: "Watch: 360° & Polygon Angles",
   },
   {
     id: "q5-chord-equal-radius-angle",
@@ -214,7 +220,10 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
+      "https://www.khanacademy.org/math/ncert-class-9/x2757d6348a04b24e:circles-ncert-new/x2757d6348a04b24e:angle-subtended-by-a-chord-of-a-circle/v/proof-equal-chords-subtend-equal-angles",
+    videoTitle: "Watch: Proof: Equal chords subtend equal angles",
+    remediationVideoUrl:
       "https://www.khanacademy.org/math/geometry/hs-geo-congruence/hs-geo-congruence-theorems/v/equilateral-triangle-sides-and-angles-congruent",
-    videoTitle: "Watch: Equilateral Triangle Sides & Angles",
+    remediationVideoTitle: "Watch: Equilateral Triangle Sides & Angles",
   },
 ];

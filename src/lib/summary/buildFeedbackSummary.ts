@@ -263,12 +263,16 @@ export function buildFeedbackSummary(
     )
     .map((item) => {
       const matchedQuestion = questions.find(
-        (q) => item.affectedQuestionIds.includes(q.id) && Boolean(q.videoUrl)
+        (q) =>
+          item.affectedQuestionIds.includes(q.id) &&
+          Boolean(q.remediationVideoUrl ?? q.videoUrl)
       );
       return {
         ...item,
-        videoUrl: matchedQuestion?.videoUrl,
-        videoTitle: matchedQuestion?.videoTitle,
+        videoUrl:
+          matchedQuestion?.remediationVideoUrl ?? matchedQuestion?.videoUrl,
+        videoTitle:
+          matchedQuestion?.remediationVideoTitle ?? matchedQuestion?.videoTitle,
       };
     });
 

@@ -46,6 +46,8 @@ const BaseQuestionSchema = z.object({
   hints: z.array(HintItemSchema),
   videoUrl: z.string().url().optional(),
   videoTitle: z.string().min(1).optional(),
+  remediationVideoUrl: z.string().url().optional(),
+  remediationVideoTitle: z.string().min(1).optional(),
 });
 
 export const OpenEndedQuestionSchema = BaseQuestionSchema.extend({
