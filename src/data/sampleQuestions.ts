@@ -39,7 +39,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles",
+      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
     videoTitle: "Watch: Circles & Central Angles (Khan Academy)",
   },
   {
@@ -90,7 +90,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles",
+      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
     videoTitle: "Watch: Chords & Equal Angles (Khan Academy)",
   },
   {
@@ -141,7 +141,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles",
+      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
     videoTitle: "Watch: Equal Chords & Central Angles (Khan Academy)",
   },
   {
@@ -177,7 +177,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles",
+      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
     videoTitle: "Watch: Circles & Central Angles (Khan Academy)",
   },
   {
@@ -213,7 +213,7 @@ export const SAMPLE_QUESTIONS: Question[] = [
       },
     ],
     videoUrl:
-      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles",
+      "https://www.khanacademy.org/math/in-in-grade-9-ncert/xfd53e0255cd302f8:circles/xfd53e0255cd302f8:angle-subtended-by-a-chord-arc-of-a-circle/v/inscribed-angles-exercise-example",
     videoTitle: "Watch: Angles Subtended by a Chord at the Centre (Khan Academy)",
   },
 ];
