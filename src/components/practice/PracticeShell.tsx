@@ -319,6 +319,7 @@ export function PracticeShell({
     const targetLocked = lockedQuestions[targetQuestion.id];
 
     setActiveIndex(index);
+    setSummaryOpen(false);
     setValidationMessage(null);
     setHintsOpen(false);
     setFallback(null);
@@ -635,68 +636,10 @@ export function PracticeShell({
           tabIndex={-1}
           className="flex-1 min-w-0 flex flex-col xl:flex-row items-stretch bg-white focus:outline-none"
         >
-          {/* Open white question canvas */}
-          <div className="flex-1 min-w-0 px-5 sm:px-10 lg:px-12 py-7 sm:py-10 flex justify-center">
-            <div className="w-full max-w-2xl space-y-5">
-              <QuestionCard
-                question={activeQuestion}
-                answer={answer}
-                onAnswerChange={(value) => {
-                  if (isQuestionLocked) return;
-                  setAnswer(value);
-                  if (validationMessage) setValidationMessage(null);
-                }}
-                onSubmit={handleCheck}
-                status={cardStatus}
-                masteryLevel={masteryLevel}
-                attemptNumber={attemptNumber}
-                validationMessage={validationMessage}
-                isPermanentlyLocked={isQuestionLocked}
-                inputRef={inputRef}
-              />
-
-              {/* Next question / Unlocked AI Summary CTA */}
-              {(uiState === "correct" && hasNextQuestion) || allSubmitted ? (
-                <div className="flex flex-wrap justify-end gap-2 pt-2">
-                  {allSubmitted ? (
-                    <button
-                      type="button"
-                      onClick={() => setSummaryOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
-                    >
-                      <Sparkles className="h-4 w-4" aria-hidden="true" />
-                      View AI Feedback Summary
-                    </button>
-                  ) : null}
-                  {uiState === "correct" && hasNextQuestion ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectQuestion(activeIndex + 1)}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
-                    >
-                      Next Question
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Right-side feedback / AI Diagnostic / Hints / Complete Summary column */}
-          {(uiState === "diagnosing" ||
-            ((uiState === "diagnostic_ready" ||
-              uiState === "follow_up_loading") &&
-              diagnostic) ||
-            (uiState === "fallback_active" && fallback) ||
-            hintsOpen ||
-            (summaryOpen && allSubmitted)) ? (
-            <aside
-              aria-label="Feedback and diagnostic guidance"
-              className="w-full xl:w-[400px] 2xl:w-[430px] shrink-0 border-t xl:border-t-0 xl:border-l border-[#d6d8da] bg-[#fafbfc] px-5 py-6 space-y-4"
-            >
-              {/* Complete AI Feedback Summary */}
-              {summaryOpen && allSubmitted ? (
+          {summaryOpen && allSubmitted ? (
+            /* Show full AI Feedback Summary in the spacious main center area */
+            <div className="flex-1 min-w-0 px-5 sm:px-10 lg:px-12 py-7 sm:py-10 flex justify-center bg-[#fafbfc]">
+              <div className="w-full max-w-3xl">
                 <FeedbackSummaryPanel
                   questions={questions}
                   attemptsByQuestion={attemptsByQuestion}
@@ -706,97 +649,172 @@ export function PracticeShell({
                   onClose={() => setSummaryOpen(false)}
                   onResetMemory={handleStartOver}
                 />
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Open white question canvas */}
+              <div className="flex-1 min-w-0 px-5 sm:px-10 lg:px-12 py-7 sm:py-10 flex justify-center">
+                <div className="w-full max-w-2xl space-y-5">
+                  <QuestionCard
+                    question={activeQuestion}
+                    answer={answer}
+                    onAnswerChange={(value) => {
+                      if (isQuestionLocked) return;
+                      setAnswer(value);
+                      if (validationMessage) setValidationMessage(null);
+                    }}
+                    onSubmit={handleCheck}
+                    status={cardStatus}
+                    masteryLevel={masteryLevel}
+                    attemptNumber={attemptNumber}
+                    validationMessage={validationMessage}
+                    isPermanentlyLocked={isQuestionLocked}
+                    inputRef={inputRef}
+                  />
+
+                  {/* Next question / Unlocked AI Summary CTA */}
+                  {(uiState === "correct" && hasNextQuestion) || allSubmitted ? (
+                    <div className="flex flex-wrap justify-end gap-2 pt-2">
+                      {allSubmitted ? (
+                        <button
+                          type="button"
+                          onClick={() => setSummaryOpen(true)}
+                          className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+                        >
+                          <Sparkles className="h-4 w-4" aria-hidden="true" />
+                          View AI Feedback Summary
+                        </button>
+                      ) : null}
+                      {uiState === "correct" && hasNextQuestion ? (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectQuestion(activeIndex + 1)}
+                          className="inline-flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover transition-colors"
+                        >
+                          Next Question
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Right-side feedback / AI Diagnostic / Hints column */}
+              {(uiState === "diagnosing" ||
+                ((uiState === "diagnostic_ready" ||
+                  uiState === "follow_up_loading") &&
+                  diagnostic) ||
+                (uiState === "fallback_active" && fallback) ||
+                hintsOpen) ? (
+                <aside
+                  aria-label="Feedback and diagnostic guidance"
+                  className="w-full xl:w-[400px] 2xl:w-[430px] shrink-0 border-t xl:border-t-0 xl:border-l border-[#d6d8da] bg-[#fafbfc] px-5 py-6 space-y-4"
+                >
+                  {/* Phase 5 diagnostic loading, card, follow-ups & fallback UX */}
+                  {uiState === "diagnosing" ? <DiagnosticSkeleton /> : null}
+
+                  {(uiState === "diagnostic_ready" ||
+                    uiState === "follow_up_loading") &&
+                  diagnostic ? (
+                    <DiagnosticCard
+                      diagnostic={diagnostic}
+                      followUpItems={followUpItems}
+                      loadingPromptId={loadingPromptId}
+                      hasHints={activeQuestion.hints.length > 0}
+                      videoUrl={activeQuestion.videoUrl}
+                      onSelectFollowUp={handleSelectFollowUp}
+                      onOpenHints={() => setHintsOpen(true)}
+                    />
+                  ) : null}
+
+                  {uiState === "fallback_active" && fallback ? (
+                    <DiagnosticFallback
+                      fallback={fallback}
+                      hasHints={activeQuestion.hints.length > 0}
+                      videoUrl={activeQuestion.videoUrl}
+                      onOpenHints={() => setHintsOpen(true)}
+                      onTryAgain={handleTryAgain}
+                    />
+                  ) : null}
+
+                  {/* Existing Hints & Video Resources (independent of AI) */}
+                  <ResourcePanel
+                    key={activeQuestion.id}
+                    hints={activeQuestion.hints}
+                    videoUrl={activeQuestion.videoUrl}
+                    videoTitle={activeQuestion.videoTitle}
+                    isOpen={hintsOpen}
+                    highlighted={uiState === "fallback_active"}
+                    onClose={() => setHintsOpen(false)}
+                  />
+                </aside>
               ) : null}
-
-              {/* Phase 5 diagnostic loading, card, follow-ups & fallback UX */}
-              {uiState === "diagnosing" ? <DiagnosticSkeleton /> : null}
-
-              {(uiState === "diagnostic_ready" ||
-                uiState === "follow_up_loading") &&
-              diagnostic ? (
-                <DiagnosticCard
-                  diagnostic={diagnostic}
-                  followUpItems={followUpItems}
-                  loadingPromptId={loadingPromptId}
-                  hasHints={activeQuestion.hints.length > 0}
-                  videoUrl={activeQuestion.videoUrl}
-                  onSelectFollowUp={handleSelectFollowUp}
-                  onOpenHints={() => setHintsOpen(true)}
-                />
-              ) : null}
-
-              {uiState === "fallback_active" && fallback ? (
-                <DiagnosticFallback
-                  fallback={fallback}
-                  hasHints={activeQuestion.hints.length > 0}
-                  videoUrl={activeQuestion.videoUrl}
-                  onOpenHints={() => setHintsOpen(true)}
-                  onTryAgain={handleTryAgain}
-                />
-              ) : null}
-
-              {/* Existing Hints & Video Resources (independent of AI) */}
-              <ResourcePanel
-                key={activeQuestion.id}
-                hints={activeQuestion.hints}
-                videoUrl={activeQuestion.videoUrl}
-                videoTitle={activeQuestion.videoTitle}
-                isOpen={hintsOpen}
-                highlighted={uiState === "fallback_active"}
-                onClose={() => setHintsOpen(false)}
-              />
-            </aside>
-          ) : null}
+            </>
+          )}
         </main>
       </div>
 
       {/* Crisp full-width sticky bottom bar matching Khan Academy exercise footer */}
       <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-[#d6d8da] bg-white">
-        <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-end gap-4 sm:gap-6">
-          {/* Progress dots */}
-          <div className="hidden sm:flex items-center gap-2.5 text-sm font-semibold text-[#21242c]">
-            <span>Do {questions.length} problems</span>
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              {questions.map((q, index) => {
-                const qMastery = masteryByQuestion[q.id] ?? "not_started";
-                const isSolved =
-                  qMastery === "proficient" || qMastery === "familiar";
-                const isCurrent = index === activeIndex;
-                return (
-                  <span
-                    key={q.id}
-                    className={`h-2.5 w-2.5 rounded-full border transition-colors ${
-                      isSolved
-                        ? "border-teal-600 bg-teal-500"
-                        : isCurrent
-                          ? "border-brand-primary bg-brand-primary/30"
-                          : "border-slate-300 bg-white"
-                    }`}
-                  />
-                );
-              })}
-            </div>
+        {summaryOpen && allSubmitted ? (
+          <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setSummaryOpen(false)}
+              className="rounded-md border border-[#d6d8da] bg-white px-4 py-2 text-sm font-semibold text-ink-primary hover:bg-slate-50 transition-colors"
+            >
+              Back to Questions
+            </button>
           </div>
+        ) : (
+          <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-end gap-4 sm:gap-6">
+            {/* Progress dots */}
+            <div className="hidden sm:flex items-center gap-2.5 text-sm font-semibold text-[#21242c]">
+              <span>Do {questions.length} problems</span>
+              <div className="flex items-center gap-1.5" aria-hidden="true">
+                {questions.map((q, index) => {
+                  const qMastery = masteryByQuestion[q.id] ?? "not_started";
+                  const isSolved =
+                    qMastery === "proficient" || qMastery === "familiar";
+                  const isCurrent = index === activeIndex;
+                  return (
+                    <span
+                      key={q.id}
+                      className={`h-2.5 w-2.5 rounded-full border transition-colors ${
+                        isSolved
+                          ? "border-teal-600 bg-teal-500"
+                          : isCurrent
+                            ? "border-brand-primary bg-brand-primary/30"
+                            : "border-slate-300 bg-white"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
 
-          <ActionBar
-            canCheck={!isQuestionLocked && answer.trim().length > 0}
-            isBusy={uiState === "evaluating" || uiState === "diagnosing"}
-            isCorrect={uiState === "correct" || isQuestionLocked}
-            showTryAgain={
-              !isQuestionLocked &&
-              (uiState === "diagnostic_ready" ||
-                uiState === "fallback_active" ||
-                uiState === "follow_up_loading")
-            }
-            hasHints={activeQuestion.hints.length > 0}
-            hasVideo={Boolean(activeQuestion.videoUrl)}
-            hintsOpen={hintsOpen}
-            onCheck={handleCheck}
-            onTryAgain={handleTryAgain}
-            onToggleHints={() => setHintsOpen((open) => !open)}
-            videoUrl={activeQuestion.videoUrl}
-          />
-        </div>
+            <ActionBar
+              canCheck={!isQuestionLocked && answer.trim().length > 0}
+              isBusy={uiState === "evaluating" || uiState === "diagnosing"}
+              isCorrect={uiState === "correct" || isQuestionLocked}
+              showTryAgain={
+                !isQuestionLocked &&
+                (uiState === "diagnostic_ready" ||
+                  uiState === "fallback_active" ||
+                  uiState === "follow_up_loading")
+              }
+              hasHints={activeQuestion.hints.length > 0}
+              hasVideo={Boolean(activeQuestion.videoUrl)}
+              hintsOpen={hintsOpen}
+              onCheck={handleCheck}
+              onTryAgain={handleTryAgain}
+              onToggleHints={() => setHintsOpen((open) => !open)}
+              videoUrl={activeQuestion.videoUrl}
+            />
+          </div>
+        )}
       </footer>
         </>
       )}

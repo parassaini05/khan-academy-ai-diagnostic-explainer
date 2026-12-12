@@ -84,7 +84,7 @@ export function FeedbackSummaryPanel({
           1. Overall Performance
         </h2>
 
-        <div className="grid grid-cols-2 gap-2 text-center">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
           <div className="rounded-lg border border-surface-border bg-surface-subtle/60 p-2.5">
             <p className="text-base font-bold text-ink-primary">
               {performance.attemptedCount}/{performance.totalQuestions}
