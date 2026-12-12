@@ -132,29 +132,45 @@ export function PracticeShell({
     return () => cancelPendingRequest();
   }, []);
 
-  // Load any recurring V2 pattern alert and grouped summary when enabled.
+  // Start with a fresh, consistent in-session summary on every hard refresh
+  // so old mistakes never appear beside "Not started" questions.
   useEffect(() => {
-    let active = true;
-    if (!v2Enabled && !learnerMemory) {
-      setPatternAlert(null);
-      setMemoryGroups([]);
-      return;
-    }
     if (v2MemoryRef.current) {
-      setMemoryGroups(v2MemoryRef.current.getGroupedSummary());
+      v2MemoryRef.current.clear();
+    } else if (v2Enabled) {
+      const mem = new LocalStorageLearnerMemory();
+      v2MemoryRef.current = mem;
+      mem.clear();
     }
-    activeMemory
-      .getPatternAlert(activeQuestion.topic)
-      .then((alert) => {
-        if (active) setPatternAlert(alert);
-      })
-      .catch(() => {
-        if (active) setPatternAlert(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeQuestion.topic, v2Enabled, learnerMemory, activeMemory]);
+    setMemoryGroups([]);
+    setPatternAlert(null);
+    setDismissedAlertId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleStartOver() {
+    cancelPendingRequest();
+    v2MemoryRef.current?.clear();
+    setActiveIndex(0);
+    setAnswer("");
+    setUiState("idle");
+    setValidationMessage(null);
+    setAttemptsByQuestion({});
+    setMasteryByQuestion({});
+    setLockedQuestions({});
+    setDiagnostic(null);
+    setFallback(null);
+    setFollowUpItems([]);
+    setAiAssistedQuestionIds({});
+    setMemoryGroups([]);
+    setPatternAlert(null);
+    setDismissedAlertId(null);
+    setHintsOpen(false);
+    setSummaryOpen(false);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  }
 
   function resetQuestionState() {
     cancelPendingRequest();
@@ -461,6 +477,7 @@ export function PracticeShell({
           patternCount={memoryGroups.length}
           summaryOpen={summaryOpen}
           onToggleSummary={() => setSummaryOpen((open) => !open)}
+          onStartOver={handleStartOver}
         />
 
         <main
@@ -536,12 +553,7 @@ export function PracticeShell({
                   groups={memoryGroups}
                   questionsSolvedWithAi={questionsSolvedWithAi}
                   onClose={() => setSummaryOpen(false)}
-                  onResetMemory={() => {
-                    v2MemoryRef.current?.clear();
-                    setMemoryGroups([]);
-                    setPatternAlert(null);
-                    setDismissedAlertId(null);
-                  }}
+                  onResetMemory={handleStartOver}
                 />
               ) : null}
 

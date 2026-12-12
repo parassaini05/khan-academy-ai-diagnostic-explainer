@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FileEdit,
   PlaySquare,
+  RotateCcw,
   Sparkles,
 } from "lucide-react";
 import type { MasteryLevel, Question } from "@/lib/diagnostic/types";
@@ -20,6 +21,7 @@ interface LessonSidebarProps {
   patternCount?: number;
   summaryOpen?: boolean;
   onToggleSummary?: () => void;
+  onStartOver?: () => void;
 }
 
 const MASTERY_SHORT_LABEL: Record<MasteryLevel, string> = {
@@ -48,6 +50,7 @@ export function LessonSidebar({
   patternCount = 0,
   summaryOpen = false,
   onToggleSummary,
+  onStartOver,
 }: LessonSidebarProps) {
   const activeQuestion = questions[activeIndex];
   const courseTitle =
@@ -196,6 +199,18 @@ export function LessonSidebar({
               {patternCount}
             </span>
           ) : null}
+        </button>
+      ) : null}
+
+      {/* Start Over action */}
+      {onStartOver ? (
+        <button
+          type="button"
+          onClick={onStartOver}
+          className="w-full flex items-center gap-2.5 border-b border-[#e5e7eb] px-4 py-3 text-left text-xs font-medium text-ink-muted hover:bg-slate-50 hover:text-ink-primary transition-colors"
+        >
+          <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Start over</span>
         </button>
       ) : null}
 

@@ -199,7 +199,7 @@ export function FeedbackSummaryPanel({
               className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink-primary shrink-0"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              Reset
+              Start over
             </button>
           </div>
           <ul className="space-y-1.5">
