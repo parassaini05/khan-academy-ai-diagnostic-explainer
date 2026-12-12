@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileEdit,
+  Lock,
   PlaySquare,
   RotateCcw,
   Sparkles,
@@ -21,6 +22,8 @@ interface LessonSidebarProps {
   onSelectQuestion: (index: number) => void;
   patternCount?: number;
   summaryOpen?: boolean;
+  summaryUnlocked?: boolean;
+  submittedCount?: number;
   onToggleSummary?: () => void;
   onStartOver?: () => void;
   onBackToOverview?: () => void;
@@ -51,6 +54,8 @@ export function LessonSidebar({
   onSelectQuestion,
   patternCount = 0,
   summaryOpen = false,
+  summaryUnlocked = false,
+  submittedCount = 0,
   onToggleSummary,
   onStartOver,
   onBackToOverview,
@@ -200,31 +205,49 @@ export function LessonSidebar({
         </nav>
       </div>
 
-      {/* AI Feedback Summary entry point */}
+      {/* AI Feedback Summary entry point (locked until all questions submitted) */}
       {onToggleSummary ? (
-        <button
-          type="button"
-          onClick={onToggleSummary}
-          aria-pressed={summaryOpen}
-          className={`w-full flex items-center justify-between gap-2 border-t border-b border-[#e5e7eb] px-4 py-3.5 text-left text-sm transition-colors ${
-            summaryOpen
-              ? "bg-indigo-50 text-indigo-700 font-semibold"
-              : "text-ink-secondary hover:bg-slate-50 hover:text-ink-primary"
-          }`}
-        >
-          <span className="inline-flex items-center gap-2.5">
-            <Sparkles
-              className="h-4 w-4 text-indigo-600 shrink-0"
-              aria-hidden="true"
-            />
-            <span>AI Feedback Summary</span>
-          </span>
-          {patternCount > 0 ? (
-            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
-              {patternCount}
+        summaryUnlocked ? (
+          <button
+            type="button"
+            onClick={onToggleSummary}
+            aria-pressed={summaryOpen}
+            className={`w-full flex items-center justify-between gap-2 border-t border-b border-[#e5e7eb] px-4 py-3.5 text-left text-sm transition-colors ${
+              summaryOpen
+                ? "bg-indigo-50 text-indigo-700 font-semibold"
+                : "text-ink-secondary hover:bg-slate-50 hover:text-ink-primary"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2.5">
+              <Sparkles
+                className="h-4 w-4 text-indigo-600 shrink-0"
+                aria-hidden="true"
+              />
+              <span>AI Feedback Summary</span>
             </span>
-          ) : null}
-        </button>
+            {patternCount > 0 ? (
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                {patternCount}
+              </span>
+            ) : null}
+          </button>
+        ) : (
+          <div
+            aria-disabled="true"
+            className="w-full flex items-start gap-2.5 border-t border-b border-[#e5e7eb] bg-[#fafbfc] px-4 py-3 text-left text-ink-muted cursor-not-allowed"
+          >
+            <Lock className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-medium text-ink-secondary">
+                AI Feedback Summary
+              </p>
+              <p className="text-[11px] text-ink-muted">
+                Submit all {questions.length} answers to unlock ({submittedCount}/
+                {questions.length})
+              </p>
+            </div>
+          </div>
+        )
       ) : null}
 
       {/* Start Over action */}

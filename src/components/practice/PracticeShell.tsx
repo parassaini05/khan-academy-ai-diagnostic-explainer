@@ -515,10 +515,10 @@ export function PracticeShell({
             : "idle";
 
   const hasNextQuestion = activeIndex < questions.length - 1;
-  const allSolved = questions.every((q) => {
-    const level = masteryByQuestion[q.id];
-    return level === "proficient" || level === "familiar";
-  });
+  const submittedCount = questions.filter(
+    (q) => (attemptsByQuestion[q.id] ?? 0) > 0
+  ).length;
+  const allSubmitted = submittedCount === questions.length;
   const questionsSolvedWithAi = questions.filter((q) => {
     const level = masteryByQuestion[q.id];
     const isSolved = level === "proficient" || level === "familiar";
@@ -594,10 +594,11 @@ export function PracticeShell({
             masteryByQuestion={masteryByQuestion}
             onStartPractice={() => setViewMode("practice")}
             onOpenSummary={() => {
+              if (!allSubmitted) return;
               setViewMode("practice");
               setSummaryOpen(true);
             }}
-            patternCount={memoryGroups.length}
+            patternCount={allSubmitted ? memoryGroups.length : 0}
           />
         </main>
       ) : (
@@ -611,8 +612,13 @@ export function PracticeShell({
               onToggleOpen={() => setSidebarOpen((open) => !open)}
               onSelectQuestion={handleSelectQuestion}
               patternCount={memoryGroups.length}
-              summaryOpen={summaryOpen}
-              onToggleSummary={() => setSummaryOpen((open) => !open)}
+              summaryOpen={summaryOpen && allSubmitted}
+              summaryUnlocked={allSubmitted}
+              submittedCount={submittedCount}
+              onToggleSummary={() => {
+                if (!allSubmitted) return;
+                setSummaryOpen((open) => !open);
+              }}
               onStartOver={handleStartOver}
               onBackToOverview={
                 initialViewMode === "overview"
@@ -646,10 +652,10 @@ export function PracticeShell({
                 inputRef={inputRef}
               />
 
-              {/* Next question / End-of-exercise Summary CTA when correct */}
-              {uiState === "correct" && (hasNextQuestion || allSolved) ? (
+              {/* Next question / Unlocked AI Summary CTA */}
+              {(uiState === "correct" && hasNextQuestion) || allSubmitted ? (
                 <div className="flex flex-wrap justify-end gap-2 pt-2">
-                  {allSolved ? (
+                  {allSubmitted ? (
                     <button
                       type="button"
                       onClick={() => setSummaryOpen(true)}
@@ -659,7 +665,7 @@ export function PracticeShell({
                       View AI Feedback Summary
                     </button>
                   ) : null}
-                  {hasNextQuestion ? (
+                  {uiState === "correct" && hasNextQuestion ? (
                     <button
                       type="button"
                       onClick={() => handleSelectQuestion(activeIndex + 1)}
@@ -681,13 +687,13 @@ export function PracticeShell({
               diagnostic) ||
             (uiState === "fallback_active" && fallback) ||
             hintsOpen ||
-            summaryOpen) ? (
+            (summaryOpen && allSubmitted)) ? (
             <aside
               aria-label="Feedback and diagnostic guidance"
               className="w-full xl:w-[400px] 2xl:w-[430px] shrink-0 border-t xl:border-t-0 xl:border-l border-[#d6d8da] bg-[#fafbfc] px-5 py-6 space-y-4"
             >
               {/* Complete AI Feedback Summary */}
-              {summaryOpen ? (
+              {summaryOpen && allSubmitted ? (
                 <FeedbackSummaryPanel
                   questions={questions}
                   masteryByQuestion={masteryByQuestion}
