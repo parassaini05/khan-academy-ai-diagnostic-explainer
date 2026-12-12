@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -22,6 +23,7 @@ interface LessonSidebarProps {
   summaryOpen?: boolean;
   onToggleSummary?: () => void;
   onStartOver?: () => void;
+  onBackToOverview?: () => void;
 }
 
 const MASTERY_SHORT_LABEL: Record<MasteryLevel, string> = {
@@ -51,6 +53,7 @@ export function LessonSidebar({
   summaryOpen = false,
   onToggleSummary,
   onStartOver,
+  onBackToOverview,
 }: LessonSidebarProps) {
   const activeQuestion = questions[activeIndex];
   const courseTitle =
@@ -110,26 +113,47 @@ export function LessonSidebar({
         </div>
       </div>
 
+      {/* Back to lesson overview */}
+      {onBackToOverview ? (
+        <button
+          type="button"
+          onClick={onBackToOverview}
+          className="w-full flex items-center gap-2 border-b border-[#e5e7eb] px-4 py-2.5 text-left text-xs font-semibold text-brand-primary hover:bg-slate-50 transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Back to lesson</span>
+        </button>
+      ) : null}
+
       {/* Learn video link */}
       {activeQuestion.videoUrl ? (
-        <a
-          href={activeQuestion.videoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-3 border-b border-[#e5e7eb] px-4 py-3.5 text-sm text-ink-primary hover:bg-slate-50 transition-colors"
-        >
-          <PlaySquare
-            className="h-4 w-4 shrink-0 text-ink-muted"
-            aria-hidden="true"
-          />
-          <span className="truncate">
-            {activeQuestion.videoTitle ?? "Watch unit lesson video"}
-          </span>
-        </a>
+        <div className="border-b border-[#e5e7eb]">
+          <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+            Learn
+          </p>
+          <a
+            href={activeQuestion.videoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 px-4 pb-3 pt-1.5 text-sm text-ink-primary hover:bg-slate-50 transition-colors"
+          >
+            <PlaySquare
+              className="h-4 w-4 shrink-0 text-ink-muted"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {activeQuestion.videoTitle ?? "Watch unit lesson video"}
+            </span>
+          </a>
+        </div>
       ) : null}
 
       {/* Practice question list */}
-      <nav aria-label="Practice questions" className="divide-y divide-[#e5e7eb]">
+      <div>
+        <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+          Practice ({questions.length} questions)
+        </p>
+        <nav aria-label="Practice questions" className="divide-y divide-[#e5e7eb]">
         {questions.map((q, index) => {
           const isActive = index === activeIndex;
           const qMastery = masteryByQuestion[q.id] ?? "not_started";
@@ -173,7 +197,8 @@ export function LessonSidebar({
             </button>
           );
         })}
-      </nav>
+        </nav>
+      </div>
 
       {/* AI Feedback Summary entry point */}
       {onToggleSummary ? (

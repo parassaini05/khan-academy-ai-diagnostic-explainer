@@ -9,6 +9,7 @@ import {
   type QuestionFeedbackState,
 } from "@/components/practice/QuestionCard";
 import { ResourcePanel } from "@/components/practice/ResourcePanel";
+import { UnitOverviewCard } from "@/components/practice/UnitOverviewCard";
 import { DiagnosticCard } from "@/components/diagnostic/DiagnosticCard";
 import { DiagnosticFallback } from "@/components/diagnostic/DiagnosticFallback";
 import { DiagnosticSkeleton } from "@/components/diagnostic/DiagnosticSkeleton";
@@ -49,6 +50,7 @@ interface PracticeShellProps {
   learnerMemory?: LearnerMemoryPort;
   enableV2MemoryByDefault?: boolean;
   initialSimulationMode?: SimulationMode;
+  initialViewMode?: "overview" | "practice";
 }
 
 export function PracticeShell({
@@ -56,7 +58,11 @@ export function PracticeShell({
   learnerMemory,
   enableV2MemoryByDefault = false,
   initialSimulationMode = "none",
+  initialViewMode = "practice",
 }: PracticeShellProps) {
+  const [viewMode, setViewMode] = useState<"overview" | "practice">(
+    initialViewMode
+  );
   const [activeIndex, setActiveIndex] = useState(0);
   const [answer, setAnswer] = useState("");
   const [uiState, setUiState] = useState<PracticeUiState>("idle");
@@ -141,6 +147,7 @@ export function PracticeShell({
       const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as {
+          viewMode?: "overview" | "practice";
           activeIndex?: number;
           answer?: string;
           uiState?: PracticeUiState;
@@ -151,6 +158,9 @@ export function PracticeShell({
           followUpItems?: FollowUpThreadItem[];
           aiAssistedQuestionIds?: Record<string, true>;
         };
+        if (saved.viewMode === "overview" || saved.viewMode === "practice") {
+          setViewMode(saved.viewMode);
+        }
         if (
           typeof saved.activeIndex === "number" &&
           saved.activeIndex >= 0 &&
@@ -205,6 +215,7 @@ export function PracticeShell({
     if (!hydratedRef.current) return;
     try {
       const snapshot = {
+        viewMode,
         activeIndex,
         answer,
         uiState:
@@ -228,6 +239,7 @@ export function PracticeShell({
       // Ignore storage quota or privacy-mode errors cleanly.
     }
   }, [
+    viewMode,
     activeIndex,
     answer,
     uiState,
@@ -263,6 +275,7 @@ export function PracticeShell({
     setDismissedAlertId(null);
     setHintsOpen(false);
     setSummaryOpen(false);
+    setViewMode(initialViewMode);
     requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
@@ -561,20 +574,40 @@ export function PracticeShell({
         </div>
       </header>
 
-      {/* Full-bleed layout: flush left sidebar + open white question canvas + right-side feedback */}
-      <div className="flex-1 w-full flex flex-col lg:flex-row bg-white pb-20">
-        <LessonSidebar
-          questions={questions}
-          activeIndex={activeIndex}
-          masteryByQuestion={masteryByQuestion}
-          isOpen={sidebarOpen}
-          onToggleOpen={() => setSidebarOpen((open) => !open)}
-          onSelectQuestion={handleSelectQuestion}
-          patternCount={memoryGroups.length}
-          summaryOpen={summaryOpen}
-          onToggleSummary={() => setSummaryOpen((open) => !open)}
-          onStartOver={handleStartOver}
-        />
+      {/* Full-bleed layout: Lesson Overview card OR active 5-question practice session */}
+      {viewMode === "overview" ? (
+        <main id="main-content" tabIndex={-1} className="flex-1 w-full bg-[#f7f8fa] focus:outline-none">
+          <UnitOverviewCard
+            questions={questions}
+            masteryByQuestion={masteryByQuestion}
+            onStartPractice={() => setViewMode("practice")}
+            onOpenSummary={() => {
+              setViewMode("practice");
+              setSummaryOpen(true);
+            }}
+            patternCount={memoryGroups.length}
+          />
+        </main>
+      ) : (
+        <>
+          <div className="flex-1 w-full flex flex-col lg:flex-row bg-white pb-20">
+            <LessonSidebar
+              questions={questions}
+              activeIndex={activeIndex}
+              masteryByQuestion={masteryByQuestion}
+              isOpen={sidebarOpen}
+              onToggleOpen={() => setSidebarOpen((open) => !open)}
+              onSelectQuestion={handleSelectQuestion}
+              patternCount={memoryGroups.length}
+              summaryOpen={summaryOpen}
+              onToggleSummary={() => setSummaryOpen((open) => !open)}
+              onStartOver={handleStartOver}
+              onBackToOverview={
+                initialViewMode === "overview"
+                  ? () => setViewMode("overview")
+                  : undefined
+              }
+            />
 
         <main
           id="main-content"
@@ -743,6 +776,8 @@ export function PracticeShell({
           />
         </div>
       </footer>
+        </>
+      )}
     </div>
   );
 }

@@ -184,4 +184,22 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
       { timeout: 7500 }
     );
   }, 10000);
+
+  it("shows Practice session card in overview mode and launches 5 questions on Start", () => {
+    render(
+      <PracticeShell
+        questions={SAMPLE_QUESTIONS}
+        initialViewMode="overview"
+      />
+    );
+
+    expect(screen.getByText(/up next for you/i)).toBeInTheDocument();
+    expect(screen.getByText(/get 4 of 5 questions to level up/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/your answer/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^start$/i }));
+
+    expect(screen.getByLabelText(/your answer/i)).toBeInTheDocument();
+    expect(screen.getByText(/practice \(5 questions\)/i)).toBeInTheDocument();
+  });
 });

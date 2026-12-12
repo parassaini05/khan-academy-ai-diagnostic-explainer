@@ -6,6 +6,7 @@ export default function HomePage() {
     <PracticeShell
       questions={SAMPLE_QUESTIONS}
       enableV2MemoryByDefault={true}
+      initialViewMode="overview"
     />
   );
 }
