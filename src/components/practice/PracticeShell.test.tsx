@@ -53,6 +53,13 @@ function mockFetchWithStructuredProvider() {
       });
     }
 
+    if (url.endsWith("/api/trouble-report")) {
+      return new Response(JSON.stringify({ status: "ok", id: "tr_test" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     return new Response("Not found", { status: 404 });
   });
   vi.stubGlobal("fetch", fetchSpy);
@@ -203,5 +210,34 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
 
     expect(screen.getByLabelText(/your answer/i)).toBeInTheDocument();
     expect(screen.getByText(/practice \(5 questions\)/i)).toBeInTheDocument();
+  });
+
+  it("opens Facing trouble? modal without using the word feedback and submits pain points", async () => {
+    const fetchSpy = mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /facing trouble\?/i }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /facing trouble\?/i,
+    });
+    expect(dialog.textContent?.toLowerCase()).not.toContain("feedback");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /explanation didn't help/i })
+    );
+    fireEvent.change(screen.getByLabelText(/tell us more/i), {
+      target: { value: "The hint wording felt unclear on step 1." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /submit issue/i }));
+
+    expect(
+      await screen.findByText(/thanks for letting us know!/i)
+    ).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/trouble-report",
+      expect.objectContaining({ method: "POST" })
+    );
   });
 });

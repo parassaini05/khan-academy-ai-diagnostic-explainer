@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, PanelLeft, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, LifeBuoy, PanelLeft, Sparkles } from "lucide-react";
 import { ActionBar } from "@/components/practice/ActionBar";
 import { LessonSidebar } from "@/components/practice/LessonSidebar";
 import {
@@ -9,6 +9,7 @@ import {
   type QuestionFeedbackState,
 } from "@/components/practice/QuestionCard";
 import { ResourcePanel } from "@/components/practice/ResourcePanel";
+import { TroubleReportModal } from "@/components/practice/TroubleReportModal";
 import { UnitOverviewCard } from "@/components/practice/UnitOverviewCard";
 import { DiagnosticCard } from "@/components/diagnostic/DiagnosticCard";
 import { DiagnosticFallback } from "@/components/diagnostic/DiagnosticFallback";
@@ -89,6 +90,7 @@ export function PracticeShell({
   const [hintsOpen, setHintsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [troubleModalOpen, setTroubleModalOpen] = useState(false);
   const [aiAssistedQuestionIds, setAiAssistedQuestionIds] = useState<
     Record<string, true>
   >({});
@@ -577,6 +579,14 @@ export function PracticeShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTroubleModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 whitespace-nowrap transition-colors"
+            >
+              <LifeBuoy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Facing trouble?</span>
+            </button>
             <a
               href={LEARNER_HOME_URL}
               target="_blank"
@@ -818,6 +828,13 @@ export function PracticeShell({
       </footer>
         </>
       )}
+
+      <TroubleReportModal
+        isOpen={troubleModalOpen}
+        questionId={viewMode === "practice" ? activeQuestion.id : undefined}
+        viewMode={viewMode}
+        onClose={() => setTroubleModalOpen(false)}
+      />
     </div>
   );
 }
