@@ -240,4 +240,40 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
       expect.objectContaining({ method: "POST" })
     );
   });
+
+  it("keeps Try Again available on Question 5 even after navigating away and returning while incorrect", async () => {
+    mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /question 5/i }));
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: "61°" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(
+      await screen.findByRole("region", { name: /ai diagnostic guidance/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /try again/i })
+    ).toBeInTheDocument();
+
+    // Navigate away to Question 1 and come back to Question 5
+    fireEvent.click(screen.getByRole("button", { name: /question 1/i }));
+    fireEvent.click(screen.getByRole("button", { name: /question 5/i }));
+
+    const tryAgainBtn = screen.getByRole("button", { name: /try again/i });
+    expect(tryAgainBtn).toBeInTheDocument();
+
+    fireEvent.click(tryAgainBtn);
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: "60°" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(
+      await screen.findByText(/great work! your answer is correct/i)
+    ).toBeInTheDocument();
+  });
 });

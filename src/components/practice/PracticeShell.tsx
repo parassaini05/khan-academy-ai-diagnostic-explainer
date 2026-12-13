@@ -123,6 +123,8 @@ export function PracticeShell({
   const activeQuestion = questions[activeIndex] ?? questions[0];
   const lockedRecord = lockedQuestions[activeQuestion.id] ?? null;
   const isQuestionLocked = lockedRecord !== null;
+  const isCorrectLocked = lockedRecord?.outcome === "correct";
+  const isIncorrectLocked = lockedRecord?.outcome === "incorrect";
   const attemptNumber = attemptsByQuestion[activeQuestion.id] ?? 0;
   const masteryLevel = masteryByQuestion[activeQuestion.id] ?? "not_started";
 
@@ -342,7 +344,14 @@ export function PracticeShell({
   }
 
   function handleTryAgain() {
-    if (isQuestionLocked) return;
+    if (isCorrectLocked) return;
+    if (isIncorrectLocked) {
+      setLockedQuestions((prev) => {
+        const next = { ...prev };
+        delete next[activeQuestion.id];
+        return next;
+      });
+    }
     resetQuestionState();
     requestAnimationFrame(() => {
       inputRef.current?.focus();
@@ -810,8 +819,9 @@ export function PracticeShell({
               isBusy={uiState === "evaluating" || uiState === "diagnosing"}
               isCorrect={uiState === "correct" || isQuestionLocked}
               showTryAgain={
-                !isQuestionLocked &&
-                (uiState === "diagnostic_ready" ||
+                !isCorrectLocked &&
+                (isIncorrectLocked ||
+                  uiState === "diagnostic_ready" ||
                   uiState === "fallback_active" ||
                   uiState === "follow_up_loading")
               }
