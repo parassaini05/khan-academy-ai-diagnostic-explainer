@@ -10,7 +10,7 @@ interface SimulationToggleProps {
 
 const MODES: Array<{ value: SimulationMode; label: string }> = [
   { value: "none", label: "Normal" },
-  { value: "simulate_timeout", label: "Simulate Timeout (>3s)" },
+  { value: "simulate_timeout", label: "Simulate Timeout (>5s)" },
   { value: "simulate_error", label: "Simulate Error" },
   { value: "simulate_invalid", label: "Simulate Invalid Response" },
 ];

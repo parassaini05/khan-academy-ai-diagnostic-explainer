@@ -9,7 +9,7 @@ import {
   type FollowUpResponse,
 } from "@/lib/diagnostic/types";
 
-export const DIAGNOSTIC_TIMEOUT_MS = 6000;
+export const DIAGNOSTIC_TIMEOUT_MS = 5000;
 
 function makeFallback(
   reason: DiagnosticFallbackReason,
@@ -23,7 +23,7 @@ function makeFallback(
 }
 
 /**
- * Fetches JSON with a strict 3000ms AbortController timeout plus optional
+ * Fetches JSON with a strict 5000ms AbortController timeout plus optional
  * external abort signal (for question switches / Try Again cancellation).
  */
 async function postWithTimeout(

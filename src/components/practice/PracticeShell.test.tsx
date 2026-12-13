@@ -169,7 +169,7 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
     }
   );
 
-  it("falls back cleanly within ~6s on simulate_timeout", async () => {
+  it("falls back cleanly within ~5s on simulate_timeout", async () => {
     mockFetchWithStructuredProvider();
 
     render(
@@ -190,7 +190,7 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
           screen.getByText(/ai explanation temporarily unavailable/i)
         ).toBeInTheDocument();
       },
-      { timeout: 7500 }
+      { timeout: 6500 }
     );
   }, 10000);
 

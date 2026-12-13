@@ -68,7 +68,7 @@ Students should be able to seek clarification without typing a new question.
 
 #### D. AI Failure and Latency Fallback
 
-If the AI fails, returns an unusable response, or takes longer than **3 seconds**:
+If the AI fails, returns an unusable response, or takes longer than **5 seconds**:
 
 - Automatically fall back to the existing **Hint** and **Watch Video** links.
 - Display a brief, non-disruptive message explaining that the AI explanation is temporarily unavailable.

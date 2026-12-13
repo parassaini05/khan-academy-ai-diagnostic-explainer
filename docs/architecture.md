@@ -4,7 +4,7 @@ This document defines the technical architecture for the **AI Diagnostic Answer 
 
 It is designed around two core priorities:
 
-1. **Ship a clean, reliable V1 MVP** (In-Session AI Diagnostic Card, one-tap follow-ups, and 3-second failure fallback) that works independently of learner memory.
+1. **Ship a clean, reliable V1 MVP** (In-Session AI Diagnostic Card, one-tap follow-ups, and 5-second failure fallback) that works independently of learner memory.
 2. **Keep the system domain-agnostic and extensible** so it supports any grade, subject, chapter, question type, or future LLM provider — plus a clean seam for V2 cross-session learner memory.
 
 ---
@@ -15,7 +15,7 @@ It is designed around two core priorities:
 | :--- | :--- |
 | **Domain-agnostic by design** | Questions are data-driven via a generic `Question` schema (`subject`, `grade`, `topic`, `type`). Sample NCERT Grade 9 Circles items live strictly in seed data. |
 | **No answer leak on attempt 1** | Prompt templates, structured rules, and a post-response validator enforce `revealsAnswer: false` on the first incorrect attempt. |
-| **Guaranteed 3-second fallback** | Every diagnostic call runs behind an `AbortController` set to `3000ms`. Timeout, network error, or malformed output automatically degrades to existing **Hint** and **Watch Video** links. |
+| **Guaranteed 5-second fallback** | Every diagnostic call runs behind an `AbortController` set to `5000ms`. Timeout, network error, or malformed output automatically degrades to existing **Hint** and **Watch Video** links. |
 | **Swappable AI backend** | The UI calls a single internal service contract (`/api/diagnose`, `/api/follow-up`) backed by a `DiagnosticProvider` interface (`LiveLLMProvider` or `StructuredDiagnosticProvider`). |
 | **V1 independent of V2** | Cross-session learner memory sits behind an optional `LearnerMemoryPort` interface that is a no-op in V1. |
 
@@ -52,7 +52,7 @@ flowchart TD
     subgraph Server["API Boundary (Next.js Route Handlers)"]
         DiagAPI["POST /api/diagnose"]
         FollowAPI["POST /api/follow-up"]
-        Guard["Timeout (3s) + Zod Validator + Answer-Leak Check"]
+        Guard["Timeout (5s) + Zod Validator + Answer-Leak Check"]
     end
 
     subgraph Providers["DiagnosticProvider Strategy"]
@@ -102,7 +102,7 @@ src/
 │   │   ├── FollowUpChips.tsx           # 2–3 one-tap clarification buttons
 │   │   ├── FollowUpThread.tsx          # Rendered follow-up responses/visuals
 │   │   ├── DiagnosticFallback.tsx      # Non-disruptive unavailable notice
-│   │   └── DiagnosticSkeleton.tsx      # Loading state (max 3s)
+│   │   └── DiagnosticSkeleton.tsx      # Loading state (max 5s)
 │   └── dev/
 │       └── SimulationToggle.tsx        # Test AI Failure / Simulate Timeout control
 ├── lib/
@@ -110,7 +110,7 @@ src/
 │   │   └── evaluateAnswer.ts           # Normalizes & checks MCQ / open-ended input
 │   ├── diagnostic/
 │   │   ├── types.ts                    # Shared contracts & Zod schemas
-│   │   ├── client.ts                   # Browser fetch wrapper + 3s AbortController
+│   │   ├── client.ts                   # Browser fetch wrapper + 5s AbortController
 │   │   ├── guardrails.ts               # Schema check & answer-leak guard
 │   │   ├── promptBuilder.ts            # Domain-agnostic LLM prompt templates
 │   │   └── providers/
@@ -247,7 +247,7 @@ export interface FollowUpResponse {
 
 ## 6. Key Runtime Flows
 
-### 6.1 Submission, Diagnosis, and 3-Second Fallback
+### 6.1 Submission, Diagnosis, and 5-Second Fallback
 
 ```mermaid
 sequenceDiagram
@@ -267,16 +267,16 @@ sequenceDiagram
     else Answer is incorrect
         Eval-->>UI: isCorrect = false, attemptNumber
         UI-->>Student: Show incorrect state + DiagnosticSkeleton
-        UI->>Client: requestDiagnosis (3000ms AbortController)
+        UI->>Client: requestDiagnosis (5000ms AbortController)
         Client->>API: POST /api/diagnose
         API->>Provider: diagnose(request)
 
-        alt Valid response within 3000ms
+        alt Valid response within 5000ms
             Provider-->>API: Structured JSON
             API->>API: Zod validate + answer-leak check
             API-->>Client: DiagnosticResponse
             Client-->>UI: Render AI Diagnostic Card + 2–3 Follow-Ups
-        else Timeout (>3s), error, or invalid payload
+        else Timeout (>5s), error, or invalid payload
             API-->>Client: Error / Abort
             Client-->>UI: DiagnosticFallbackResult
             UI-->>Student: Brief notice + highlight Hint & Watch Video links
@@ -293,9 +293,9 @@ stateDiagram-v2
     [*] --> Idle
     Idle --> Evaluating: Click Check
     Evaluating --> Correct: Answer matches
-    Evaluating --> Diagnosing: Answer incorrect (start 3s timer)
+    Evaluating --> Diagnosing: Answer incorrect (start 5s timer)
 
-    Diagnosing --> DiagnosticReady: Valid response <= 3s
+    Diagnosing --> DiagnosticReady: Valid response <= 5s
     Diagnosing --> FallbackActive: Timeout / Error / Invalid
 
     DiagnosticReady --> FollowUpLoading: Click follow-up chip
@@ -315,7 +315,7 @@ stateDiagram-v2
 
 `POST /api/diagnose` selects a provider through a simple factory:
 
-1. **Simulation override** (if `simulationMode !== "none"`): used by the reviewer control to deterministically trigger a timeout (`> 3000ms`), HTTP error, or malformed response.
+1. **Simulation override** (if `simulationMode !== "none"`): used by the reviewer control to deterministically trigger a timeout (`> 5000ms`), HTTP error, or malformed response.
 2. **`LiveLLMProvider`**: selected when an API key (e.g., `LLM_API_KEY`) is configured in the server environment. Calls the LLM with a strict JSON schema prompt and passes through `guardrails.ts`.
 3. **`StructuredDiagnosticProvider`**: default when no live key is configured. Uses dynamic logic (e.g., numeric ratio/divisor heuristics for open-ended questions, option misconception metadata for MCQ, and generic concept-aware fallback templates for unseen questions) so the prototype remains interactive offline.
 
@@ -332,7 +332,7 @@ Before returning any response to the client:
 A compact, clearly labeled control (`Test AI Failure / Simulate Timeout`) lets reviewers toggle:
 
 - **Normal** — live LLM or structured provider.
-- **Simulate Timeout (>3s)** — waits beyond the 3000ms client timeout to prove the abort and fallback UX.
+- **Simulate Timeout (>5s)** — waits beyond the 5000ms client timeout to prove the abort and fallback UX.
 - **Simulate Error** — returns HTTP 500 to verify error handling.
 - **Simulate Invalid Response** — returns malformed JSON to verify Zod validation and graceful fallback.
 
@@ -407,5 +407,5 @@ export interface LearnerMemoryPort {
    - Select `A (AB < CD)` → Diagnostic card explains the reversed relationship between central angle and chord length, guides re-evaluation without revealing `C`.
    - Select `C (AB > CD)` → Success state, diagnostic card does **not** appear.
 3. **One-tap follow-ups:** Clicking any of the 2–3 follow-up chips returns a contextual clarification without requiring typing.
-4. **Failure & timeout fallback:** Enabling **Simulate Timeout**, **Simulate Error**, or **Simulate Invalid Response** triggers the non-disruptive fallback notice within ~3 seconds and surfaces **Hint** and **Watch Video** links so the student can continue practising.
+4. **Failure & timeout fallback:** Enabling **Simulate Timeout**, **Simulate Error**, or **Simulate Invalid Response** triggers the non-disruptive fallback notice within ~5 seconds and surfaces **Hint** and **Watch Video** links so the student can continue practising.
 5. **Domain agnosticism check:** Adding a new non-Circles / non-Grade-9 question to `sampleQuestions.ts` works with zero component code changes.

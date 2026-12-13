@@ -95,7 +95,7 @@ export async function POST(request: Request) {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5200);
+    const timer = setTimeout(() => controller.abort(), 4500);
 
     try {
       const res = await fetch(`${llmConfig.baseUrl}/chat/completions`, {

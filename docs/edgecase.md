@@ -27,7 +27,7 @@ This document catalogs edge cases for the **AI Diagnostic Answer Explainer** def
 | **EC-10** | False-positive leak detection (e.g., mentioning `"6"` equal sides when canonical answer is `"60"`) | Match whole tokens/answer patterns (e.g., word boundaries and context phrases) rather than naive substring checks so valid hints are not wrongly blocked. |
 | **EC-11** | Unseen incorrect answer not matching any pre-written rule (e.g., student enters `45°` or `120°` on Q1, or selects `B` on Q2) | `StructuredDiagnosticProvider` falls back to dynamic heuristic or question-aware `conceptSummary` guidance tied to the student's actual submitted value. |
 | **EC-12** | Malformed or partial LLM JSON (missing `explanation`, empty `correctiveNudge`, `0` or `>3` follow-up prompts) | Zod validation fails cleanly in `guardrails.ts` / API route and resolves to `DiagnosticFallbackResult` without crashing the UI. |
-| **EC-13** | LLM API key missing, expired, or rate-limited (HTTP 401/429/500) | Missing key selects `StructuredDiagnosticProvider` automatically; runtime API failure returns fallback within the 3-second budget. |
+| **EC-13** | LLM API key missing, expired, or rate-limited (HTTP 401/429/500) | Missing key selects `StructuredDiagnosticProvider` automatically; runtime API failure returns fallback within the 5-second budget. |
 | **EC-14** | AI response returns an unknown `svgMarkupId` for a visual follow-up | Ignore unknown IDs safely (do not throw or inject arbitrary SVG); still render the text clarification reply. |
 | **EC-15** | Student submits the exact same wrong answer twice in a row | Still diagnose constructively without crashing or looping awkwardly; on Attempt 2+, gentle escalation is allowed while preserving helpfulness. |
 
@@ -37,7 +37,7 @@ This document catalogs edge cases for the **AI Diagnostic Answer Explainer** def
 
 | ID | Scenario | Expected Handling |
 | :--- | :--- | :--- |
-| **EC-16** | Diagnostic response takes longer than **3,000ms** | Client `AbortController` cancels the request at `3000ms`, transitions to `fallback_active`, displays a non-disruptive notice, and surfaces **Hint** and **Watch Video** links. |
+| **EC-16** | Diagnostic response takes longer than **5,000ms** | Client `AbortController` cancels the request at `5000ms`, transitions to `fallback_active`, displays a non-disruptive notice, and surfaces **Hint** and **Watch Video** links. |
 | **EC-17** | Late network response arrives *after* fallback was already shown | Request is aborted; state guard ensures stale responses never overwrite `fallback_active` or a new question's state. |
 | **EC-18** | Student switches questions (`Q1` → `Q2`) while a diagnosis or follow-up is loading | Cancel the in-flight request (`AbortController`) and reset UI state to `idle` for the new question so Q1's diagnosis never appears under Q2. |
 | **EC-19** | Student clicks **Try Again** while a request is in flight | Abort pending request, clear feedback/diagnostic/fallback states, and restore focus to the input. |
@@ -51,7 +51,7 @@ This document catalogs edge cases for the **AI Diagnostic Answer Explainer** def
 
 | ID | Scenario | Expected Handling |
 | :--- | :--- | :--- |
-| **EC-23** | Switching `SimulationToggle` to `simulate_timeout` | Forces > `3000ms` delay so client timeout triggers cleanly around 3s (never hangs indefinitely). |
+| **EC-23** | Switching `SimulationToggle` to `simulate_timeout` | Forces > `5000ms` delay so client timeout triggers cleanly around 5s (never hangs indefinitely). |
 | **EC-24** | Switching `SimulationToggle` back to `Normal` after testing a failure | Next submission / retry uses the normal provider cleanly with no sticky fallback state. |
 | **EC-25** | Switching `SimulationToggle` during an active `Correct` state | Does not retroactively show a diagnostic card or error on a correct answer. |
 

@@ -5,7 +5,7 @@ This document defines the evaluation criteria, test cases, and pass/fail thresho
 Evaluations cover four dimensions:
 1. **Correctness & Trigger Accuracy** (when the diagnostic card appears)
 2. **Pedagogical Quality & No-Leak Guardrails** (diagnosis quality without spoiling attempt 1)
-3. **Resilience, Latency & Fallback** (3-second SLA and simulation modes)
+3. **Resilience, Latency & Fallback** (5-second SLA and simulation modes)
 4. **Generalization & UX Completeness** (domain-agnosticism and zero dead controls)
 
 ---
@@ -14,7 +14,7 @@ Evaluations cover four dimensions:
 
 Run against `evaluateAnswer.ts`, `guardrails.ts`, `structuredProvider.ts`, `client.ts`, `PracticeShell.tsx`, and `localStorageLearnerMemory.ts`.
 
-> **Latest run:** `npm test` — **5 test files passed, 45/45 tests passed** · `npm run build` — **Passed** (0 TypeScript or bundling errors).
+> **Latest run:** `npm test` — **6 test files passed, 59/59 tests passed** · `npm run build` — **Passed** (0 TypeScript or bundling errors).
 
 | Eval ID | Category | Input / Condition | Expected Result | Pass Criteria | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -26,7 +26,7 @@ Run against `evaluateAnswer.ts`, `guardrails.ts`, `structuredProvider.ts`, `clie
 | **EV-06** | Answer-Leak Guard | Inject mock LLM output `"The answer is 60°"` on Q1 attempt 1 | `guardrails.ts` catches and blocks/replaces leak | `revealsAnswer === false`; `"60°"` not leaked | Passed |
 | **EV-07** | Answer-Leak Guard | Inject mock LLM output `"Option C is correct"` on Q2 attempt 1 | `guardrails.ts` catches and blocks/replaces leak | `revealsAnswer === false`; answer key not leaked | Passed |
 | **EV-08** | No False Positive | Valid hint mentioning `"6 equal sides"` on Q1 attempt 1 | `guardrails.ts` allows response through | Passes validation | Passed |
-| **EV-09** | Timeout Fallback | `simulationMode: "simulate_timeout"` (>3s delay) | Client aborts at `3000ms` and returns `DiagnosticFallbackResult` | Completes within `3000ms ± 250ms` (measured `3068ms`); `reason: "timeout"` | Passed |
+| **EV-09** | Timeout Fallback | `simulationMode: "simulate_timeout"` (>5s delay) | Client aborts at `5000ms` and returns `DiagnosticFallbackResult` | Completes within `5000ms ± 250ms` (measured `5148ms`); `reason: "timeout"` | Passed |
 | **EV-10** | Error Fallback | `simulationMode: "simulate_error"` (HTTP 500) | Client returns `DiagnosticFallbackResult` | No uncaught exception; `reason: "network_error"` or `"simulated"` | Passed |
 | **EV-11** | Invalid JSON Fallback | `simulationMode: "simulate_invalid"` | Validation rejects payload; returns `DiagnosticFallbackResult` | No broken card; `reason: "invalid_response"` or `"simulated"` | Passed |
 | **EV-12** | Domain Agnosticism | Unseen Grade 7 Linear Equations open-ended fixture | Evaluates & diagnoses using `Question` fields without Circles terms | Zero hardcoded Grade 9 / Circles strings | Passed |

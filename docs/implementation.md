@@ -2,7 +2,7 @@
 
 This plan translates [ps.md](file:///d:/MVP%20-%20Khan%20Academy/docs/ps.md) and [architecture.md](file:///d:/MVP%20-%20Khan%20Academy/docs/architecture.md) into a step-by-step build sequence for the **V1 MVP**.
 
-> **Priority rule:** Complete and verify the full V1 experience (practice UI, MCQ & open-ended diagnostics, one-tap follow-ups, and 3-second failure fallback) before doing any V2 work.
+> **Priority rule:** Complete and verify the full V1 experience (practice UI, MCQ & open-ended diagnostics, one-tap follow-ups, and 5-second failure fallback) before doing any V2 work.
 
 ---
 
@@ -87,13 +87,13 @@ LLM_MODEL=
 - [x] **`src/app/api/diagnose/route.ts`** & **`src/app/api/follow-up/route.ts`**
   - Validate incoming request body with Zod.
   - Handle `simulationMode`:
-    - `simulate_timeout`: delay > `3200ms` so the client `AbortController` triggers fallback.
+    - `simulate_timeout`: delay > `5500ms` so the client `AbortController` triggers fallback.
     - `simulate_error`: return HTTP `500`.
     - `simulate_invalid`: return malformed JSON / missing required fields.
   - Select `LiveLLMProvider` if `LLM_API_KEY` is set; otherwise `StructuredDiagnosticProvider`.
   - Run output through `guardrails.ts` and record `latencyMs` and `source`.
 - [x] **`src/lib/diagnostic/client.ts`**
-  - Wrap `fetch` with a `3000ms` `AbortController`.
+  - Wrap `fetch` with a `5000ms` `AbortController`.
   - Catch abort/timeout, HTTP errors, network failures, and Zod failures; always resolve to a typed `DiagnosticFallbackResult` rather than throwing unhandled errors to the UI.
 
 **Exit criteria:** Calling `/api/diagnose` returns valid, leak-free diagnostics for Q1 (`90°`) and Q2 (`A`), and deterministically triggers fallback for all 3 simulation modes.
@@ -113,7 +113,7 @@ LLM_MODEL=
   - Expandable/drawer panel displaying existing progressive **Hints** and the **Watch Video** link (works independently of AI).
   - Supports a highlighted state when fallback activates.
 - [x] **`src/components/dev/SimulationToggle.tsx`**
-  - Compact reviewer control labeled **Test AI Failure / Simulate Timeout** with modes: `Normal`, `Simulate Timeout (>3s)`, `Simulate Error`, `Simulate Invalid Response`.
+  - Compact reviewer control labeled **Test AI Failure / Simulate Timeout** with modes: `Normal`, `Simulate Timeout (>5s)`, `Simulate Error`, `Simulate Invalid Response`.
 - [x] **`src/components/practice/PracticeShell.tsx`**
   - Orchestrate the UI state machine from [architecture.md](file:///d:/MVP%20-%20Khan%20Academy/docs/architecture.md):
     `idle` → `evaluating` → `correct` | `diagnosing` → `diagnostic_ready` | `fallback_active` (+ `follow_up_loading`).
@@ -127,7 +127,7 @@ LLM_MODEL=
 ### Phase 5 — AI Diagnostic Card, Follow-Ups & Fallback UX
 
 - [x] **`src/components/diagnostic/DiagnosticSkeleton.tsx`**
-  - Clean loading state shown while diagnosing (max 3 seconds).
+  - Clean loading state shown while diagnosing (max 5 seconds).
 - [x] **`src/components/diagnostic/DiagnosticCard.tsx`**
   - Render **only** on incorrect answers when diagnosis succeeds.
   - Clearly label as AI Diagnostic Guidance.
@@ -166,7 +166,7 @@ LLM_MODEL=
   - `evaluateAnswer.ts`: exact match, normalized variants (`"60"`, `"60°"`), wrong inputs, MCQ matching.
   - `guardrails.ts`: valid payload passes, missing fields rejected, attempt-1 answer leak blocked.
   - `structuredProvider.ts`: Q1 `90°` mentions divisor `4` vs `6` without leaking `60°`; Q2 `A` explains reversed relationship without leaking `C`.
-  - `client.ts`: aborts at `3000ms` and returns `DiagnosticFallbackResult`.
+  - `client.ts`: aborts at `5000ms` and returns `DiagnosticFallbackResult`.
 - [x] **Component / integration tests (`@testing-library/react`):**
   - Correct submission shows success and does **not** render `DiagnosticCard`.
   - Incorrect submission triggers loading → `DiagnosticCard` with 2–3 follow-up chips.
@@ -195,7 +195,7 @@ Do **not** implement during the V1 build. Once V1 is approved and stable:
 | Diagnostic card only on wrong answers | `PracticeShell.tsx`, `DiagnosticCard.tsx` | Submit right vs wrong answers |
 | No final answer leak on attempt 1 | `guardrails.ts`, `promptBuilder.ts`, `structuredProvider.ts` | Unit test on Q1 & Q2 |
 | 2–3 clickable follow-up prompts | `FollowUpChips.tsx`, `FollowUpThread.tsx`, `/api/follow-up` | Click every chip |
-| 3-second failure / latency fallback | `client.ts`, `DiagnosticFallback.tsx` | `SimulationToggle` timeout/error/invalid |
+| 5-second failure / latency fallback | `client.ts`, `DiagnosticFallback.tsx` | `SimulationToggle` timeout/error/invalid |
 | Test AI Failure / Simulate Timeout control | `SimulationToggle.tsx` | Toggle all 3 failure modes |
 | Domain-agnostic (not hardcoded to Gr. 9 Circles) | `types.ts`, `sampleQuestions.ts`, `promptBuilder.ts` | Add non-Circles test question |
 | Clean API integration seam for live LLM | `llmProvider.ts`, `interface.ts` | Swap provider via `LLM_API_KEY` |
@@ -209,6 +209,6 @@ Do **not** implement during the V1 build. Once V1 is approved and stable:
 - [x] Q2 (`A`) diagnoses the reversed central-angle/chord relationship and guides without revealing `C`.
 - [x] Correct answers (`60°`, `C`) show success feedback without opening the diagnostic card.
 - [x] Every diagnostic card renders 2–3 working one-tap follow-up prompts.
-- [x] Simulated timeout (>3s), server error, and invalid response all fall back smoothly within ~3 seconds to **Hint** and **Watch Video** links.
+- [x] Simulated timeout (>5s), server error, and invalid response all fall back smoothly within ~5 seconds to **Hint** and **Watch Video** links.
 - [x] Responsive and visually distinct across desktop, tablet, and mobile.
 - [x] `npm test` and `npm run build` pass cleanly.
