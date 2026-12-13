@@ -242,8 +242,9 @@ export function LessonSidebar({
                 AI Feedback Summary
               </p>
               <p className="text-[11px] text-ink-muted">
-                Submit all {questions.length} answers to unlock ({submittedCount}/
-                {questions.length})
+                {submittedCount < questions.length
+                  ? `Submit all ${questions.length} answers to unlock (${submittedCount}/${questions.length})`
+                  : `Answer Question ${questions.length} correctly to unlock`}
               </p>
             </div>
           </div>

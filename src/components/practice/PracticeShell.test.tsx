@@ -276,4 +276,50 @@ describe("Phase 7 — PracticeShell Integration Tests", () => {
       await screen.findByText(/great work! your answer is correct/i)
     ).toBeInTheDocument();
   });
+
+  it("keeps AI Feedback Summary locked until Question 5 is submitted with the correct answer", async () => {
+    mockFetchWithStructuredProvider();
+
+    render(<PracticeShell questions={SAMPLE_QUESTIONS} />);
+
+    // Solve Q1–Q4 correctly
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /question 2/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /ab > cd/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /question 3/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /∠xoy = ∠mon/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /question 4/i }));
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    // Submit Q5 with a WRONG answer first
+    fireEvent.click(screen.getByRole("button", { name: /question 5/i }));
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: "61" } });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(
+      await screen.findByRole("region", { name: /ai diagnostic guidance/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /view ai feedback summary/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/answer question 5 correctly to unlock/i)
+    ).toBeInTheDocument();
+
+    // Retry Q5 with the CORRECT answer -> AI Summary unlocks
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /view ai feedback summary/i })
+    ).toBeInTheDocument();
+  });
 });

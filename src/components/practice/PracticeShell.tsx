@@ -539,6 +539,14 @@ export function PracticeShell({
     (q) => (attemptsByQuestion[q.id] ?? 0) > 0
   ).length;
   const allSubmitted = submittedCount === questions.length;
+  const lastQuestion = questions[questions.length - 1];
+  const lastQuestionMastery = lastQuestion
+    ? masteryByQuestion[lastQuestion.id]
+    : undefined;
+  const isLastQuestionCorrect =
+    lastQuestionMastery === "proficient" ||
+    lastQuestionMastery === "familiar";
+  const summaryUnlocked = allSubmitted && isLastQuestionCorrect;
 
   return (
     <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
@@ -617,11 +625,11 @@ export function PracticeShell({
             masteryByQuestion={masteryByQuestion}
             onStartPractice={() => setViewMode("practice")}
             onOpenSummary={() => {
-              if (!allSubmitted) return;
+              if (!summaryUnlocked) return;
               setViewMode("practice");
               setSummaryOpen(true);
             }}
-            patternCount={allSubmitted ? memoryGroups.length : 0}
+            patternCount={summaryUnlocked ? memoryGroups.length : 0}
           />
         </main>
       ) : (
@@ -635,11 +643,11 @@ export function PracticeShell({
               onToggleOpen={() => setSidebarOpen((open) => !open)}
               onSelectQuestion={handleSelectQuestion}
               patternCount={memoryGroups.length}
-              summaryOpen={summaryOpen && allSubmitted}
-              summaryUnlocked={allSubmitted}
+              summaryOpen={summaryOpen && summaryUnlocked}
+              summaryUnlocked={summaryUnlocked}
               submittedCount={submittedCount}
               onToggleSummary={() => {
-                if (!allSubmitted) return;
+                if (!summaryUnlocked) return;
                 setSummaryOpen((open) => !open);
               }}
               onStartOver={handleStartOver}
@@ -655,7 +663,7 @@ export function PracticeShell({
           tabIndex={-1}
           className="flex-1 min-w-0 flex flex-col xl:flex-row items-stretch bg-white focus:outline-none"
         >
-          {summaryOpen && allSubmitted ? (
+          {summaryOpen && summaryUnlocked ? (
             /* Show full AI Feedback Summary in the spacious main center area */
             <div className="flex-1 min-w-0 px-5 sm:px-10 lg:px-12 py-7 sm:py-10 flex justify-center bg-[#fafbfc]">
               <div className="w-full max-w-3xl">
@@ -693,9 +701,9 @@ export function PracticeShell({
                   />
 
                   {/* Next question / Unlocked AI Summary CTA */}
-                  {(uiState === "correct" && hasNextQuestion) || allSubmitted ? (
+                  {(uiState === "correct" && hasNextQuestion) || summaryUnlocked ? (
                     <div className="flex flex-wrap justify-end gap-2 pt-2">
-                      {allSubmitted ? (
+                      {summaryUnlocked ? (
                         <button
                           type="button"
                           onClick={() => setSummaryOpen(true)}
@@ -777,7 +785,7 @@ export function PracticeShell({
 
       {/* Crisp full-width sticky bottom bar matching Khan Academy exercise footer */}
       <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-[#d6d8da] bg-white">
-        {summaryOpen && allSubmitted ? (
+        {summaryOpen && summaryUnlocked ? (
           <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-end gap-3">
             <button
               type="button"
